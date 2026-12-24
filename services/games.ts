@@ -1,5 +1,16 @@
 import { getApiHeaders } from '../lib/api';
+import { supabase } from '../lib/supabase';
 import type { GameCursor, GameSummary } from '../src/types/domain';
+
+export interface StoredGameMove {
+  id?: number;
+  from_sq: string;
+  to_sq: string;
+  moved_by?: number;
+  promotion?: string | null;
+  ply?: number;
+  created_at?: string;
+}
 
 interface GamesPage {
   games: GameSummary[];
@@ -58,11 +69,29 @@ export const joinGame = async (input: {
 export const submitGameMove = async (
   gameId: string,
   input: { from: string; to: string; promotion?: string },
-): Promise<unknown> => {
+): Promise<StoredGameMove> => {
   const response = await fetch(`/api/games/${gameId}/moves`, {
     method: 'POST',
     headers: await getApiHeaders(),
     body: JSON.stringify(input),
   });
-  return parseJson<unknown>(response);
+  return parseJson<StoredGameMove>(response);
+};
+
+export const getGame = async (gameId: string): Promise<GameSummary | null> => {
+  const { data, error } = await supabase
+    .from('games')
+    .select('*')
+    .eq('id', gameId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as GameSummary | null;
+};
+
+type GameAction = 'resign_game' | 'offer_draw' | 'decline_draw' | 'request_rematch';
+
+/** Abbandono, patta e rivincita: il database controlla chi gioca e chi può farlo. */
+export const runGameAction = async (action: GameAction, gameId: string): Promise<void> => {
+  const { error } = await supabase.rpc(action, { target_game_id: gameId });
+  if (error) throw error;
 };

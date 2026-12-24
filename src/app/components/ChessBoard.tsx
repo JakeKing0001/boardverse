@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, JSX } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef, JSX } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Grid3X3 } from 'lucide-react';
 import Piece from './Piece';
@@ -12,20 +12,22 @@ import {
 import { usePieceContext } from './PieceContext';
 import PromotionModal from './PromotionModal';
 import CheckMateModal from './CheckMateModal';
-import { getCheck, getCheckmate, getDraw, getStalemate, getThreefoldRepetition, getInsufficientMaterial } from '../checkMateLogic';
 import { fetchStockfishData } from '../stockFishUtils';
 import ChessTimer from './ChessTimer';
 import TimerModal from './TimerModal';
 import Sidebar from './SideBar';
 import ChessMoves from './ChessMoves';
 import MovesModal from './MovesModal';
+import MoveList from './MoveList';
+import OnlineGamePanel, { chessboardUrl } from './OnlineGamePanel';
+import GameResultModal from './GameResultModal';
 import { setChallengeComplete } from '../../../services/challengeComplete';
 import { supabase } from '../../../lib/supabase';
 import { debugLog } from '../../../lib/debug';
 import { useSearchParams } from 'next/navigation';
 import { Chess, type Square } from 'chess.js';
 import toast from 'react-hot-toast';
-import { submitGameMove } from '../../../services/games';
+import { runGameAction, submitGameMove, type StoredGameMove } from '../../../services/games';
 import type { GameSummary } from '../../types/domain';
 import {
     parseFenBoard,
@@ -41,15 +43,25 @@ import {
     STOCKFISH_LEVELS,
 } from '../../lib/stockfish';
 import { getLegalMoveTargets } from '../../lib/chessView';
+import { formatText } from '../../lib/formatText';
+import { getClocks, getOnlineOutcome, getPositionOutcome, mergeMoves } from '../../lib/gameRecord';
+
+function Loading3D() {
+    const { t } = usePieceContext();
+    return (
+        <div className="grid h-full place-items-center text-base font-semibold text-[var(--bv-muted)]">
+            {t.loading3d}
+        </div>
+    );
+}
 
 const ChessBoard3D = dynamic(() => import('./ChessBoard3D'), {
     ssr: false,
-    loading: () => (
-        <div className="grid h-full place-items-center text-sm font-bold text-[var(--bv-muted)]">
-            Preparazione 3D…
-        </div>
-    ),
+    loading: Loading3D,
 });
+
+// Margine prima di segnare il tempo scaduto: una mossa già inviata può essere in arrivo.
+const TIMEOUT_GRACE_MS = 1_500;
 
 type BoardView = '2d' | '3d';
 
@@ -72,33 +84,41 @@ export function getLetters() {
  * @param props.fen_challenge - Optional FEN string for challenge mode starting position
  * @param props.check_moves - Optional number of moves to check in challenge mode
  * @param props.gameData - Optional game data object (used in online mode)
+ * @param props.onGameChange - Reloads the online game and returns its current state
  * 
  * @returns The rendered ChessBoard component with all interactive chess features and modals.
 */
-interface StoredGameMove {
-    id?: number;
-    from_sq: string;
-    to_sq: string;
-    moved_by?: number;
-    promotion?: string | null;
-    ply?: number;
-}
-
-export default function ChessBoard({ mode, time, fen_challenge, check_moves, gameData }: { mode: string, time: number, fen_challenge?: string, check_moves?: number, gameData?: GameSummary }) {
+export default function ChessBoard({ mode, time, fen_challenge, check_moves, gameData, onGameChange }: { mode: string, time: number, fen_challenge?: string, check_moves?: number, gameData?: GameSummary, onGameChange?: () => Promise<GameSummary | null> }) {
 
     const [isInCheck, setIsInCheck] = useState(false);
+    // Mosse della partita: online arrivano dal database, altrove si aggiungono qui.
     const [movesList, setMovesList] = useState<StoredGameMove[]>([]);
+    const movesRef = useRef<StoredGameMove[]>([]);
+    const drawnRef = useRef(false);
+    const moveInFlight = useRef(false);
+    const [serverOffset, setServerOffset] = useState(0);
     const [lastMove, setLastMove] = useState<string | null>(null);
     const searchParams = useSearchParams();
     const gameId = searchParams.get('gameId') || '';
     const stockfishDifficulty = normalizeStockfishDifficulty(searchParams.get('difficulty'));
     const stockfishDepth = stockfishDepthForDifficulty(stockfishDifficulty);
     const stockfishLevel = STOCKFISH_LEVELS[stockfishDifficulty - 1];
-    const { isGameOver, selectedPiece, setSelectedPiece, user, allUsers, challenges, setChallenges, darkMode, t } = usePieceContext();
+    const { isGameOver, setIsGameOver, selectedPiece, setSelectedPiece, user, allUsers, challenges, setChallenges, darkMode, t } = usePieceContext();
     const [boardView, setBoardView] = useState<BoardView>('2d');
 
     const hostUser = allUsers.find((u) => u.id === gameData?.host_id);
     const guestUser = allUsers.find((u) => u.id === gameData?.guest_id);
+
+    // Una mossa appena salvata: serve anche a stimare l'ora del server.
+    const receiveMove = useCallback((move: StoredGameMove) => {
+        if (move.created_at) setServerOffset(Date.parse(move.created_at) - Date.now());
+        setMovesList((current) => mergeMoves(current, [move]));
+    }, []);
+
+    // L'esito della partita precedente non deve chiudere quella nuova.
+    useEffect(() => {
+        setIsGameOver('');
+    }, [setIsGameOver]);
 
     useEffect(() => {
         if (mode === 'online' && gameId) {
@@ -113,38 +133,33 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         table: 'game_moves',
                         filter: `game_id=eq.${gameId}`
                     },
-                    (payload) => {
-                        // payload è un oggetto { old, new, ... }
-                        debugLog('⏱️ real-time payload:', payload.new);
-                        const gm = payload.new as StoredGameMove;
-
-                        setLastMove(gm.from_sq + gm.to_sq);
-                        setMovesList(prev => {
-                            if (gm.id && prev.some((move) => move.id === gm.id)) {
-                                return prev;
-                            }
-                            const updated = [...prev, gm].sort(
-                                (left, right) => (left.ply ?? 0) - (right.ply ?? 0),
-                            );
-                            return updated;
-                        });
-                    }
+                    (payload) => receiveMove(payload.new as StoredGameMove)
                 )
                 .subscribe()
 
-            // Carica le mosse esistenti all'avvio
-            supabase
-                .from('game_moves')
-                .select('*')
-                .eq('game_id', gameId)
-                .order('ply', { ascending: true })
-                .then(({ data }) => setMovesList((data as StoredGameMove[]) || []));
+            const loadMoves = () => {
+                supabase
+                    .from('game_moves')
+                    .select('*')
+                    .eq('game_id', gameId)
+                    .order('ply', { ascending: true })
+                    .then(({ data }) => {
+                        if (data) setMovesList((current) => mergeMoves(current, data as StoredGameMove[]));
+                    });
+            };
+            // Con il telefono in standby il canale realtime può perdere mosse.
+            const handleVisibility = () => {
+                if (document.visibilityState === 'visible') loadMoves();
+            };
+            loadMoves();
+            document.addEventListener('visibilitychange', handleVisibility);
 
             return () => {
+                document.removeEventListener('visibilitychange', handleVisibility);
                 supabase.removeChannel(channel);
             };
         }
-    }, [mode, gameId]);
+    }, [mode, gameId, receiveMove]);
 
     const squares: JSX.Element[] = [];
 
@@ -271,18 +286,6 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
     //-----------------------------------------------------------------------------
     useEffect(() => {
-        if (mode === "online" && gameId) {
-            supabase
-                .from("games")
-                .select("*")
-                .eq("id", gameId)
-                .single()
-                .then(({ data }) => data);
-            // Puoi anche aggiungere un listener realtime per aggiornare lo stato
-        }
-    }, [mode, gameId]);
-
-    useEffect(() => {
         if (mode !== 'online') return;
 
         // Pulisci soltanto lo stato interattivo della scacchiera.
@@ -294,37 +297,90 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             position = replayStoredMoves(initialFEN, movesList);
         } catch (error) {
             console.error('Invalid online move history:', error);
-            toast.error('La partita contiene una sequenza di mosse non valida.');
+            toast.error(t.invalidGameHistory);
             return;
         }
-        const newFen = position.fen;
+        const latest = movesList.at(-1);
         setBoard(position.board);
         setFenState(position.fen);
-
-        // 3) Alterna subito il turno
         setIsWhite(position.turn === 'w');
+        setIsInCheck(position.isCheck);
+        setLastMove(latest ? `${latest.from_sq}${latest.to_sq}` : null);
+        // È arrivata una mossa: un tempo scaduto segnato poco prima non vale più.
+        setIsGameOver('');
+    }, [movesList, mode, initialFEN, setIsGameOver, t]);
 
-        //4) check & checkmate and stalemate
-        if (getCheck(newFen)) {
-            if (getCheckmate(newFen)) {
-                setIsDrawState(false);
-                setShowCheckMateDiv(true);
+    const isPlayer = Boolean(
+        mode === 'online' && user && gameData
+        && (user.id === gameData.host_id || user.id === gameData.guest_id),
+    );
+    const onlineOutcome = useMemo(
+        () => (mode === 'online' && gameData ? getOnlineOutcome(gameData, movesList) : null),
+        [gameData, mode, movesList],
+    );
+    const isOver = useMemo(
+        () => (mode === 'online' ? onlineOutcome : getPositionOutcome(initialFEN, movesList)) !== null,
+        [initialFEN, mode, movesList, onlineOutcome],
+    );
+    const clocks = useMemo(() => {
+        if (mode !== 'online') return undefined;
+        const decidedByPosition = onlineOutcome?.reason === 'checkmate' || onlineOutcome?.reason === 'draw';
+        return getClocks(time, movesList, decidedByPosition ? null : gameData?.completed_at);
+    }, [gameData?.completed_at, mode, movesList, onlineOutcome?.reason, time]);
+
+    // Matto, patta e tempo scaduto si salvano da soli, senza aspettare che
+    // qualcuno chiuda la finestra. Se scrivono entrambi il risultato è lo stesso.
+    const gameStatus = gameData?.status;
+    const hostId = gameData?.host_id;
+    const guestId = gameData?.guest_id;
+    const positionResult = onlineOutcome?.result ?? null;
+    useEffect(() => {
+        const result = positionResult ?? (isGameOver || null);
+        if (!isPlayer || gameStatus !== 'playing' || !result) return;
+
+        const timeout = window.setTimeout(async () => {
+            const { error } = await supabase
+                .from('games')
+                .update({
+                    status: 'complete',
+                    result,
+                    winner_id: result === 'draw' ? null : result === 'white' ? hostId : guestId,
+                })
+                .eq('id', gameId);
+            const current = await onGameChange?.();
+            // L'avversario può aver chiuso la partita, o mosso, un attimo prima.
+            if (error && positionResult && current?.status !== 'complete') {
+                console.error('Unable to save the game result:', error);
+                toast.error(t.gameResultError);
             }
-        } else {
-            if (
-                getDraw(newFen) ||
-                getStalemate(newFen) ||
-                getThreefoldRepetition(newFen) ||
-                getInsufficientMaterial(newFen)
-            ) {
-                setIsDrawState(true);
-                setShowCheckMateDiv(true);
-            }
+        }, positionResult ? 0 : TIMEOUT_GRACE_MS);
+        return () => window.clearTimeout(timeout);
+    }, [gameId, gameStatus, guestId, hostId, isGameOver, isPlayer, onGameChange, positionResult, t]);
+
+    // La finestra di fine partita si apre solo se la partita finisce adesso.
+    const [resultDismissed, setResultDismissed] = useState(gameData?.status === 'complete');
+
+    // Quando entrambi hanno accettato la rivincita, si passa alla nuova partita.
+    const initialRematchId = useRef(gameData?.rematch_game_id ?? null);
+    const rematchId = gameData?.rematch_game_id;
+    useEffect(() => {
+        if (mode === 'online' && rematchId && !initialRematchId.current) {
+            window.location.assign(chessboardUrl({ id: rematchId, time }));
         }
+    }, [mode, rematchId, time]);
 
-        // 4) (Opzionale) Se vuoi mostrare mosse possibili all’inizio del turno
-        //    fallo **solo** per il pezzo selezionato, non per tutti i pezzi.
-    }, [movesList, mode, initialFEN]);
+    // Aggiunge una mossa giocata su questo dispositivo. La ripetizione si vede
+    // solo dall'intera sequenza: restituisce true se la partita è patta.
+    const recordLocalMove = useCallback((move: { from: string; to: string; promotion?: string }) => {
+        const updated = [
+            ...movesRef.current,
+            { from_sq: move.from, to_sq: move.to, promotion: move.promotion, ply: movesRef.current.length + 1 },
+        ];
+        movesRef.current = updated;
+        setMovesList(updated);
+        drawnRef.current = replayStoredMoves(initialFEN, updated).isDraw;
+        return drawnRef.current;
+    }, [initialFEN]);
 
     // Stockfish muove soltanto quando è il turno del nero. La richiesta viene
     // annullata se la posizione cambia, evitando risposte fuori ordine.
@@ -332,7 +388,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         if (mode !== 'ai') return;
 
         const currentPosition = new Chess(fenState);
-        if (currentPosition.turn() !== 'b' || currentPosition.isGameOver()) return;
+        if (currentPosition.turn() !== 'b' || currentPosition.isGameOver() || drawnRef.current) return;
 
         const controller = new AbortController();
         let active = true;
@@ -349,6 +405,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 const fromSquare = appliedMove.from;
                 const toSquare = appliedMove.to;
                 const castlingRights = newFen.split(' ')[2] ?? '-';
+                const isDrawn = recordLocalMove(appliedMove);
 
                 setBoard(engineResult.board);
                 setFenState(newFen);
@@ -365,7 +422,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 if (engineResult.isCheckmate) {
                     setIsDrawState(false);
                     setShowCheckMateDiv(true);
-                } else if (engineResult.isDraw) {
+                } else if (engineResult.isDraw || isDrawn) {
                     setIsDrawState(true);
                     setShowCheckMateDiv(true);
                 }
@@ -383,7 +440,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             active = false;
             controller.abort();
         };
-    }, [fenState, mode, setSelectedPiece, stockfishDepth]);
+    }, [fenState, mode, recordLocalMove, setSelectedPiece, stockfishDepth]);
 
     useEffect(() => {
 
@@ -400,7 +457,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     let isHost = false, isGuest = false, role: 'host' | 'guest' | 'spectator' = 'spectator';
 
     if (mode === 'online' && (!user || !gameData)) {
-        return <div>Caricamento partita...</div>;
+        return <div className="p-6 text-base">{t.loading}</div>;
     } else if (mode === 'online') {
         isHost = user!.id === gameData!.host_id;
         isGuest = user!.id === gameData!.guest_id;
@@ -427,7 +484,57 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         clearMoveHighlights();
     }
 
+    /** Chiede il pezzo solo quando la mossa è davvero una promozione. */
+    async function choosePromotion(from: string, to: string): Promise<string | undefined> {
+        const isPromotion = new Chess(fenState)
+            .moves({ square: from as Square, verbose: true })
+            .some((move) => move.to === to && move.promotion);
+        if (!isPromotion) return undefined;
+        return new Promise<string>((resolve) => {
+            setShowPromotionDiv(true);
+            setPromotionResolved(() => resolve);
+        });
+    }
+
+    async function handleOnlineBoardClick(square: string) {
+        if (!gameId || role === 'spectator' || onlineOutcome || moveInFlight.current) return;
+        if (role !== (isWhite ? 'host' : 'guest')) return;
+
+        const position = new Chess(fenState);
+        if (position.get(square as Square)?.color === position.turn()) {
+            enableOtherMoves();
+            setSelectedPiece(square);
+            disableOtherMoves(showPiece(square, isWhite, lastMove, fenState));
+            return;
+        }
+        if (!selectedPiece) return;
+
+        const from = selectedPiece;
+        if (!position.moves({ square: from as Square, verbose: true }).some((move) => move.to === square)) {
+            toast.error(t.illegalMove);
+            setSelectedPiece(null);
+            enableOtherMoves();
+            return;
+        }
+
+        moveInFlight.current = true;
+        try {
+            const promotion = await choosePromotion(from, square);
+            receiveMove(await submitGameMove(gameId, { from, to: square, promotion }));
+        } catch (error) {
+            console.error('Unable to submit online move:', error);
+            toast.error(t.moveRejected);
+            await onGameChange?.();
+        } finally {
+            moveInFlight.current = false;
+            setSelectedPiece(null);
+            enableOtherMoves();
+        }
+    }
+
     async function handleLocalBoardClick(clickedSquare: string) {
+        if (drawnRef.current) return;
+
         const chess = new Chess(fenState);
         const clickedPiece = chess.get(clickedSquare as Square);
         const currentColor = chess.turn();
@@ -446,7 +553,6 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
 
         const fromSquare = selectedPiece;
-        const selectedPieceState = chess.get(fromSquare as Square);
         if (clickedPiece?.color === currentColor) {
             setSelectedPiece(clickedSquare);
             enableOtherMoves();
@@ -462,16 +568,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
         const targetSquare = clickedSquare;
 
-        let promotion: string | undefined;
-        if (
-            selectedPieceState?.type === 'p'
-            && (targetSquare.endsWith('8') || targetSquare.endsWith('1'))
-        ) {
-            promotion = await new Promise<string>((resolve) => {
-                setShowPromotionDiv(true);
-                setPromotionResolved(() => resolve);
-            });
-        }
+        const promotion = await choosePromotion(fromSquare, targetSquare);
 
         let appliedMove;
         try {
@@ -485,12 +582,13 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
 
         if (!appliedMove) {
-            toast.error('Mossa non valida.');
+            toast.error(t.illegalMove);
             setSelectedPiece(null);
             enableOtherMoves();
             return;
         }
 
+        const isDrawn = recordLocalMove(appliedMove);
         const newFen = chess.fen();
         const newFenParts = newFen.split(' ');
         const newCastlingRights = newFenParts[2] ?? '-';
@@ -523,7 +621,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     }
                 }
             }
-        } else if (chess.isDraw() || chess.isStalemate() || chess.isInsufficientMaterial()) {
+        } else if (chess.isDraw() || isDrawn) {
             setIsDrawState(true);
             setShowCheckMateDiv(true);
         }
@@ -538,7 +636,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             setShouldRotate(false);
         }
 
-        if (mode === 'challenge' && cpuIndex < cpuMoves.length && !chess.isGameOver()) {
+        if (mode === 'challenge' && cpuIndex < cpuMoves.length && !chess.isGameOver() && !isDrawn) {
             replyInChallenge(newFen, cpuMoves[cpuIndex]);
         }
     }
@@ -555,6 +653,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         window.setTimeout(() => {
             const result = applyUciMove(fen, reply);
             const castlingRights = result.fen.split(' ')[2] ?? '-';
+            recordLocalMove(result.move);
             setBoard(result.board);
             setFenState(result.fen);
             setIsWhite(result.turn === 'w');
@@ -577,73 +676,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
         if (mode === 'challenge' && cpuMoveInProgress) return;
 
-        debugLog({
-            game_id: gameId,
-            from_sq: selectedPiece,
-            to_sq: square,
-            moved_by: user?.id,
-            created_at: new Date().toISOString(),
-        });
-
-
         if (mode === 'online') {
-
-            if (!gameId || !square || !user?.id) {
-                alert("Dati mancanti per la mossa!");
-                return;
-            }
-
-            if (role === 'spectator') return;
-
-            const isMyTurn = (isWhite && role === "host") || (!isWhite && role === "guest");
-            if (mode === 'online' && !isMyTurn) return;
-
-            // 2) Se non ho ancora selezionato un pezzo, seleziono solo se è mio
-            if (selectedPiece === null) {
-                const currentPosition = new Chess(fenState);
-                const piece = currentPosition.get(square as Square);
-                const isMyPiece = piece?.color === currentPosition.turn();
-                if (isMyPiece) {
-                    setSelectedPiece(square);
-                    const possible = showPiece(square, isWhite, lastMove, fenState);
-                    disableOtherMoves(possible);
-                }
-                return;
-            }
-
-            if (!selectedPiece) {
-                setSelectedPiece(square);
-                return;
-            }
-
-            let legalMove;
-            try {
-                const chess = new Chess(fenState);
-                legalMove = chess.move({
-                    from: selectedPiece as Square,
-                    to: square as Square,
-                    promotion: 'q',
-                });
-            } catch {
-                legalMove = null;
-            }
-            if (!legalMove) {
-                toast.error('Mossa non valida.');
-                return;
-            }
-
-            try {
-                await submitGameMove(gameId, {
-                    from: selectedPiece,
-                    to: square,
-                    promotion: legalMove.promotion,
-                });
-                setSelectedPiece(null);
-                enableOtherMoves();
-            } catch (error) {
-                console.error('Unable to submit online move:', error);
-                toast.error('La mossa non è stata accettata. Aggiorna la partita e riprova.');
-            }
+            await handleOnlineBoardClick(square);
             return;
         }
 
@@ -892,27 +926,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
     };
 
-    const saveOnlineResult = async (
-        id: GameSummary['id'],
-        result: 'white' | 'black' | 'draw',
-        winnerId: number | null | undefined,
-    ) => {
-        const { error } = await supabase
-            .from('games')
-            .update({ status: 'complete', winner_id: winnerId, result })
-            .eq('id', id);
-        if (error) {
-            console.error('Unable to save the game result:', error);
-            toast.error(t.gameResultError);
-        }
-    };
-
-    const handleCheckMateComplete = async () => {
-        if (mode === 'online' && gameData?.id) {
-            const resultValue = isDrawState ? 'draw' : (isWhite ? 'black' : 'white');
-            const winnerId = isDrawState ? null : (isWhite ? gameData.guest_id : gameData.host_id);
-            await saveOnlineResult(gameData.id, resultValue, winnerId);
-        }
+    const handleCheckMateComplete = () => {
         setShowCheckMateDiv(false);
         setIsDrawState(false);
     };
@@ -921,20 +935,54 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         setShowMovesDiv(false);
     };
 
-    const handleTimerComplete = async () => {
-        if (mode === 'online' && gameData?.id && isGameOver) {
-            const resultValue = isGameOver as 'white' | 'black';
-            const winnerId = resultValue === 'white' ? gameData.host_id : gameData.guest_id;
-            await saveOnlineResult(gameData.id, resultValue, winnerId);
-        }
+    const handleTimerComplete = () => {
         setTimerDiv(false);
     };
+
+    const nameOf = (profile: typeof hostUser, fallback: string) => profile?.username || profile?.email || fallback;
+    const whiteName = mode === 'online' ? nameOf(hostUser, t.white) : t.white;
+    const blackName = mode === 'online' ? nameOf(guestUser, t.black) : t.black;
+
+    let outcomeText: string | null = null;
+    if (onlineOutcome?.result === 'draw') {
+        outcomeText = onlineOutcome.reason === 'agreement' ? t.drawAgreement : t.drawText;
+    } else if (onlineOutcome) {
+        const template = {
+            checkmate: t.winCheckmate,
+            resignation: t.winResignation,
+            time: t.winTime,
+        }[onlineOutcome.reason as 'checkmate' | 'resignation' | 'time'];
+        outcomeText = formatText(template, { name: onlineOutcome.result === 'white' ? whiteName : blackName });
+    }
+    const hasWon = onlineOutcome?.result === (role === 'host' ? 'white' : 'black');
+
+    const requestRematch = async () => {
+        setResultDismissed(true);
+        try {
+            await runGameAction('request_rematch', gameId);
+        } catch (error) {
+            console.error('Unable to request a rematch:', error);
+            toast.error(t.gameActionError);
+        }
+        await onGameChange?.();
+    };
+
+    const onlinePanel = isPlayer && gameData && user && (
+        <OnlineGamePanel
+            game={gameData}
+            userId={user.id}
+            opponentName={role === 'host' ? blackName : whiteName}
+            moveCount={movesList.length}
+            outcomeText={outcomeText}
+            onGameChange={async () => onGameChange?.()}
+        />
+    );
 
     const renderBoardViewSwitcher = (immersive = false) => (
         <div
             role="group"
             aria-label={t.boardViewLabel}
-            className={`board-view-switcher bv-glass-strong ${immersive ? 'board-view-switcher-immersive' : 'self-center md:self-start'}`}
+            className={`board-view-switcher bv-glass-strong ${immersive ? 'board-view-switcher-immersive' : 'self-center xl:self-start'}`}
         >
             <button
                 type="button"
@@ -972,40 +1020,47 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     initialTime={time}
                     role={role}
                     immersive={boardView === '3d'}
+                    running={!isOver && (mode === 'online' || !isGameOver)}
+                    clocks={clocks}
+                    serverOffset={serverOffset}
                 />
             )}
 
-            <div className="flex min-h-screen p-4 md:p-8 lg:p-12">
+            <div className="flex min-h-screen flex-col p-4 md:p-8 xl:flex-row xl:p-12">
                 {/* Sezione giocatori a sinistra */}
                 {mode === "online" && (
                     <div className={boardView === '3d'
                         ? 'board-3d-player-stack'
-                        : 'flex flex-col justify-center gap-8 md:-mr-44 -min-w-[300px] md:min-w-[100px]'}>
+                        : 'flex justify-center gap-6 pb-4 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
 
                         {/* Nero */}
-                        <div className="flex flex-col items-center">
+                        <div className={boardView === '3d'
+                            ? 'flex flex-col items-center'
+                            : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={guestUser?.avatar || "/default_avatar.png"}
                                 alt=""
-                                className={`w-14 h-14 rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className="mt-1 font-semibold">{t.black}</span>
-                            <span className="text-sm text-[var(--bv-muted)]">{guestUser?.username || guestUser?.email || gameData?.guest_id}</span>
+                            <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
+                            <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
                         </div>
 
-                        <span className="text-xl font-bold text-[var(--bv-muted)] text-center">vs</span>
+                        <span className="self-center text-xl font-bold text-[var(--bv-muted)]">vs</span>
 
                         {/* Bianco */}
-                        <div className="flex flex-col items-center">
+                        <div className={boardView === '3d'
+                            ? 'flex flex-col items-center'
+                            : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={hostUser?.avatar || "/default_avatar.png"}
                                 alt=""
-                                className={`w-14 h-14 rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className="mt-1 font-semibold">{t.white}</span>
-                            <span className="text-sm text-[var(--bv-muted)]">{hostUser?.username || hostUser?.email || gameData?.host_id}</span>
+                            <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
+                            <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
                         </div>
                     </div>
                 )}
@@ -1022,11 +1077,22 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     {showPromotionDiv && (
                         <PromotionModal onPromotionComplete={handlePromotionComplete} isWhite={isWhite} />
                     )}
-                    {showCheckMateDiv && (
+                    {showCheckMateDiv && mode !== 'online' && (
                         <CheckMateModal onCheckMateComplete={handleCheckMateComplete} isWhite={isWhite} isChallenge={mode === 'challenge'} isDraw={isDrawState} />
                     )}
-                    {showTimerDiv && (check_moves ?? 0) <= 0 && (
+                    {showTimerDiv && mode !== 'online' && (check_moves ?? 0) <= 0 && (
                         <TimerModal onTimerComplete={handleTimerComplete} isWhite={isWhite} />
+                    )}
+                    {onlineOutcome && !resultDismissed && (
+                        <GameResultModal
+                            title={onlineOutcome.result === 'draw' ? t.drawTitle : hasWon ? t.youWon : t.youLost}
+                            description={outcomeText}
+                            primaryLabel={t.rematch}
+                            onPrimary={requestRematch}
+                            secondaryLabel={t.close}
+                            onSecondary={() => setResultDismissed(true)}
+                            celebration={hasWon}
+                        />
                     )}
                     {showMovesDiv && (
                         <MovesModal onMovesComplete={handleMovesComplete} />
@@ -1051,24 +1117,42 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         </div>
                     )}
 
-                    <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto md:items-start lg:-translate-x-32">
+                    <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto xl:items-start xl:-translate-x-32">
                         {mode === 'ai' && boardView === '2d' && (
-                            <div className="self-center text-base font-semibold text-[var(--bv-muted)] md:self-start">
+                            <div className="self-center text-base font-semibold text-[var(--bv-muted)] xl:self-start">
                                 {t.stockfishDifficulty}: {t[stockfishLevel.key]} · {stockfishDifficulty}/5
                             </div>
                         )}
                         {boardView === '2d' && renderBoardViewSwitcher()}
 
                         {/* Le due visuali condividono lo stesso stato di partita. */}
-                        <div
-                            aria-hidden={boardView !== '2d'}
-                            className={`board-frame relative w-full aspect-square rounded-xl border-[clamp(6px,1.2vw,12px)] p-0 border-[var(--bv-board-frame)] bg-[var(--bv-board-frame)] ${boardView === '2d' ? '' : 'hidden'}`}
-                        >
-                            <div className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden">
-                                {squares}
+                        <div className="relative w-full">
+                            <div
+                                aria-hidden={boardView !== '2d'}
+                                className={`board-frame relative w-full aspect-square rounded-xl border-[clamp(6px,1.2vw,12px)] p-0 border-[var(--bv-board-frame)] bg-[var(--bv-board-frame)] ${boardView === '2d' ? '' : 'hidden'}`}
+                            >
+                                <div className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden">
+                                    {squares}
+                                </div>
                             </div>
+                            {boardView === '2d' && (
+                                <div className="board-side-panel">
+                                    {onlinePanel}
+                                    <MoveList
+                                        initialFen={initialFEN}
+                                        moves={movesList}
+                                        white={mode === 'online' ? whiteName : undefined}
+                                        black={mode === 'online' ? blackName : mode === 'ai' ? 'Stockfish' : undefined}
+                                        playedOn={gameData?.created_at}
+                                        result={onlineOutcome?.result}
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
+                    {boardView === '3d' && onlinePanel && (
+                        <div className="board-3d-actions">{onlinePanel}</div>
+                    )}
                     {boardView === '3d' && (
                         <div className={`board-3d-frame board-3d-immersive ${darkMode ? 'is-dark' : 'is-light'}`}>
                             <ChessBoard3D
@@ -1090,13 +1174,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             </div>
                         </div>
                     )}
-                    {(check_moves ?? 0) > 0 && (
-                        <div
-                            className="w-full md:w-auto mt-4 md:mt-0 flex justify-center order-last md:order-none translate-y-28 translate-x-10 md:-translate-y-72 md:translate-x-[100]"
-                        >
-                            <ChessMoves check_moves={checkMoves ?? 0} />
-                        </div>
-                    )}
+                    {(check_moves ?? 0) > 0 && <ChessMoves check_moves={checkMoves ?? 0} />}
                 </div>
             </div>
         </>

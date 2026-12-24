@@ -1,11 +1,12 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import App from "../components/App";
 import { usePieceContext } from "../components/PieceContext";
 import { supabase } from "../../../lib/supabase";
+import { getGame } from "../../../services/games";
 import type { GameSummary } from "../../types/domain";
 
 
@@ -33,17 +34,22 @@ function ChessboardPageContent() {
   const [game, setGame] = useState<GameSummary | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const refreshGame = useCallback(async () => {
+    try {
+      const current = await getGame(gameId);
+      if (current) setGame(current);
+      return current;
+    } catch (error) {
+      console.error("Unable to reload the game:", error);
+      return null;
+    }
+  }, [gameId]);
+
   useEffect(() => {
     if (mode === "online" && gameId) {
-      const fetchGame = async () => {
-        const { data, error } = await supabase.from("games").select("*").eq("id", gameId).single();
-        if (error || !data) {
-          setLoadError("gameNotFound");
-          return;
-        }
-        setGame(data as GameSummary);
-      };
-      fetchGame();
+      void refreshGame().then((current) => {
+        if (!current) setLoadError("gameNotFound");
+      });
 
       const channel = supabase
         .channel("game-listen")
@@ -63,11 +69,18 @@ function ChessboardPageContent() {
         )
         .subscribe();
 
+      // Con il telefono in standby il canale realtime può perdere aggiornamenti.
+      const handleVisibility = () => {
+        if (document.visibilityState === "visible") void refreshGame();
+      };
+      document.addEventListener("visibilitychange", handleVisibility);
+
       return () => {
+        document.removeEventListener("visibilitychange", handleVisibility);
         supabase.removeChannel(channel);
       };
     }
-  }, [mode, gameId]);
+  }, [mode, gameId, refreshGame]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout | undefined;
@@ -131,7 +144,7 @@ function ChessboardPageContent() {
     );
   }
 
-  return <App mode={mode} time={game?.time ?? time} fen_challenge={fen_challenge} check_moves={check_moves} gameData={game ?? undefined} />;
+  return <App mode={mode} time={game?.time ?? time} fen_challenge={fen_challenge} check_moves={check_moves} gameData={game ?? undefined} onGameChange={refreshGame} />;
 }
 
 export default function ChessboardPage() {

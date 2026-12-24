@@ -4,3 +4,8 @@ export function formatText(template: string, values: Record<string, string | num
         name in values ? String(values[name]) : placeholder
     ));
 }
+
+/** Traduce le lettere dei pezzi della notazione inglese (KQRBN) in quelle della lingua scelta. */
+export function localizeSan(san: string, letters: string) {
+  return san.replace(/[KQRBN]/g, (letter) => letters["KQRBN".indexOf(letter)] ?? letter);
+}

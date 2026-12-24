@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { GameClocks } from '../../lib/gameRecord';
 import { usePieceContext } from './PieceContext';
 
 interface ChessTimerProps {
@@ -6,6 +7,12 @@ interface ChessTimerProps {
   initialTime: number;
   role: 'host' | 'guest' | 'spectator';
   immersive?: boolean;
+  /** Falso a partita finita: gli orologi restano fermi. */
+  running?: boolean;
+  /** Tempi ricavati dalle mosse salvate, per le partite online. */
+  clocks?: GameClocks;
+  /** Differenza in millisecondi tra l'ora del server e quella del dispositivo. */
+  serverOffset?: number;
 }
 
 const formatClock = (time: number) => {
@@ -53,31 +60,53 @@ function TimerCard({
   );
 }
 
-const ChessTimer: React.FC<ChessTimerProps> = ({ isWhite, initialTime, role, immersive = false }) => {
-  const [whiteTime, setWhiteTime] = useState(initialTime);
-  const [blackTime, setBlackTime] = useState(initialTime);
+const ChessTimer: React.FC<ChessTimerProps> = ({
+  isWhite,
+  initialTime,
+  role,
+  immersive = false,
+  running = true,
+  clocks,
+  serverOffset = 0,
+}) => {
+  const [localWhiteTime, setLocalWhiteTime] = useState(initialTime);
+  const [localBlackTime, setLocalBlackTime] = useState(initialTime);
+  const [now, setNow] = useState(() => Date.now());
   const { t, setIsGameOver } = usePieceContext();
+  const synced = clocks !== undefined;
 
   useEffect(() => {
-    if (whiteTime === 0) {
-      setIsGameOver('black');
-      return;
-    }
-    if (blackTime === 0) {
-      setIsGameOver('white');
-      return;
-    }
+    if (!running) return;
+    setNow(Date.now());
 
     const interval = window.setInterval(() => {
-      if (isWhite) {
-        setWhiteTime((previous) => Math.max(0, previous - 1));
+      if (synced) {
+        setNow(Date.now());
+      } else if (isWhite) {
+        setLocalWhiteTime((previous) => Math.max(0, previous - 1));
       } else {
-        setBlackTime((previous) => Math.max(0, previous - 1));
+        setLocalBlackTime((previous) => Math.max(0, previous - 1));
       }
     }, 1_000);
 
     return () => window.clearInterval(interval);
-  }, [blackTime, isWhite, setIsGameOver, whiteTime]);
+  }, [clocks, isWhite, running, synced]);
+
+  const elapsed = running && clocks?.runningSince
+    ? Math.max(0, Math.floor((now + serverOffset - clocks.runningSince) / 1_000))
+    : 0;
+  const whiteTime = clocks
+    ? Math.max(0, clocks.white - (clocks.turn === 'w' ? elapsed : 0))
+    : localWhiteTime;
+  const blackTime = clocks
+    ? Math.max(0, clocks.black - (clocks.turn === 'b' ? elapsed : 0))
+    : localBlackTime;
+
+  useEffect(() => {
+    if (!running) return;
+    if (whiteTime === 0) setIsGameOver('black');
+    else if (blackTime === 0) setIsGameOver('white');
+  }, [blackTime, running, setIsGameOver, whiteTime]);
 
   const blackTimer = <TimerCard label={t.black} color="black" value={blackTime} active={!isWhite} />;
   const whiteTimer = <TimerCard label={t.white} color="white" value={whiteTime} active={isWhite} />;
@@ -88,7 +117,7 @@ const ChessTimer: React.FC<ChessTimerProps> = ({ isWhite, initialTime, role, imm
   return (
     <div className={immersive
       ? 'board-3d-timers'
-      : 'pointer-events-none fixed inset-x-2 bottom-2 z-40 flex items-end justify-between gap-2 sm:absolute sm:inset-y-0 sm:left-auto sm:right-4 sm:flex-col sm:justify-center sm:gap-8 lg:right-8'}>
+      : 'pointer-events-none fixed inset-x-2 bottom-2 z-40 flex items-end justify-between gap-2 xl:absolute xl:inset-y-0 xl:left-auto xl:right-8 xl:flex-col xl:justify-center xl:gap-8'}>
       {orderedTimers}
     </div>
   );

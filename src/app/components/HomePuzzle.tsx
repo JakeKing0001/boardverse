@@ -4,7 +4,7 @@ import { Chess, type Square } from "chess.js";
 import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { formatText } from "../../lib/formatText";
+import { formatText, localizeSan } from "../../lib/formatText";
 import { pieceImageUrl } from "../../lib/pieceImages";
 import { usePieceContext } from "./PieceContext";
 
@@ -14,11 +14,6 @@ const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 const WRONG_MOVE_DELAY_MS = 900;
 
 type Status = "idle" | "wrong" | "solved";
-
-/** Traduce le lettere dei pezzi della notazione inglese (KQRBN) in quelle della lingua scelta. */
-function localizeSan(san: string, letters: string) {
-  return san.replace(/[KQRBN]/g, (letter) => letters["KQRBN".indexOf(letter)] ?? letter);
-}
 
 export default function HomePuzzle() {
   const { t } = usePieceContext();

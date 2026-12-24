@@ -17,7 +17,7 @@ export default function ChessMoves({ check_moves }: { check_moves: number }) {
   const { t } = usePieceContext();
 
   return (
-    <div className="bv-glass-strong fixed bottom-3 right-3 z-40 flex items-center gap-2 rounded-2xl p-2 sm:bottom-auto sm:right-8 sm:top-1/2 sm:-translate-y-1/2 sm:flex-col">
+    <div className="bv-glass-strong fixed bottom-3 right-3 z-40 flex items-center gap-2 rounded-2xl p-2 xl:bottom-auto xl:right-8 xl:top-1/2 xl:-translate-y-1/2 xl:flex-col">
       <div className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[var(--bv-line-strong)]">
         <span className="text-xl font-black text-[var(--bv-text)]">{check_moves}</span>
       </div>

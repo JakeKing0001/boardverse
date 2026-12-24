@@ -13,6 +13,11 @@ export interface GameSummary {
   join_code?: string;
   time: number;
   created_at: string;
+  completed_at?: string | null;
+  end_reason?: 'resignation' | 'agreement' | null;
+  draw_offer_by?: number | null;
+  rematch_offer_by?: number | null;
+  rematch_game_id?: string | null;
 }
 
 export interface GameCursor {
