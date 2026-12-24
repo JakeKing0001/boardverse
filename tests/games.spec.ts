@@ -9,7 +9,8 @@ type Row = Record<string, unknown>;
 interface Backend {
   game: Row;
   moves: Row[];
-  updates: Row[];
+  /** Funzioni del database chiamate dalla pagina. */
+  calls: string[];
   /** Fa rileggere la partita alla pagina, come quando si torna sulla scheda. */
   sync: () => Promise<void>;
 }
@@ -32,8 +33,8 @@ const uciToRow = (uci: string, index: number, startedAt: number): Row => ({
  */
 async function openOnlineGame(
   page: Page,
-  { moves = [], playAs = 'white', game = {}, secondsAgo = 20 }:
-  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; secondsAgo?: number } = {},
+  { moves = [], playAs = 'white', game = {}, secondsAgo = 20, onMove }:
+  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; secondsAgo?: number; onMove?: Row } = {},
 ): Promise<Backend> {
   const startedAt = Date.now() - secondsAgo * 1_000;
   const backend: Backend = {
@@ -55,7 +56,7 @@ async function openOnlineGame(
       ...game,
     },
     moves: moves.map((uci, index) => uciToRow(uci, index, startedAt)),
-    updates: [],
+    calls: [],
     sync: () => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }),
   };
   const complete = (values: Row) => Object.assign(backend.game, { status: 'complete', completed_at: new Date().toISOString(), ...values });
@@ -66,6 +67,8 @@ async function openOnlineGame(
       else backend.game.draw_offer_by = ME.id;
     },
     decline_draw: () => { backend.game.draw_offer_by = null; },
+    claim_timeout: () => complete({ result: playAs === 'white' ? 'black' : 'white', winner_id: OPPONENT.id, end_reason: 'timeout' }),
+    get_daily_challenge: () => {},
     request_rematch: () => {
       if (backend.game.rematch_offer_by === OPPONENT.id) backend.game.rematch_game_id = REMATCH_ID;
       else backend.game.rematch_offer_by = ME.id;
@@ -100,17 +103,14 @@ async function openOnlineGame(
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (path.endsWith('/auth/v1/user')) return reply(route, { id: 'auth-anna', aud: 'authenticated', email: 'anna@example.test' });
     const action = path.match(/\/rpc\/(\w+)$/)?.[1];
-    if (action === 'get_user_directory') return reply(route, [ME, OPPONENT]);
+    if (action === 'get_user_directory') return reply(route, [{ ...ME, rating: 1200 }, { ...OPPONENT, rating: 1216 }]);
     if (action) {
+      backend.calls.push(action);
       actions[action]();
       return reply(route, null);
     }
-    if (path.endsWith('/games') && request.method() === 'PATCH') {
-      const values = request.postDataJSON() as Row;
-      backend.updates.push(values);
-      complete(values);
-      return reply(route, []);
-    }
+    // I risultati li scrive solo il database.
+    if (path.endsWith('/games') && request.method() !== 'GET') return reply(route, { message: 'permission denied' }, 403);
     const rows = path.endsWith('/games') ? [backend.game]
       : path.endsWith('/game_moves') ? backend.moves
         : path.endsWith('/users') ? [ME]
@@ -122,6 +122,7 @@ async function openOnlineGame(
     const { from, to, promotion } = route.request().postDataJSON();
     const row = { ...uciToRow(`${from}${to}${promotion ?? ''}`, backend.moves.length, 0), created_at: new Date().toISOString() };
     backend.moves.push(row);
+    if (onMove) complete(onMove);
     return reply(route, row, 201);
   });
 
@@ -169,7 +170,7 @@ test("la patta proposta dall'avversario si accetta dal pannello", async ({ page 
   await expect(panel.getByText('bruno propone la patta.')).toBeVisible();
   await panel.getByRole('button', { name: 'Accetta' }).click();
   await expect(page.getByRole('dialog').getByText("Patta d'accordo.")).toBeVisible();
-  expect(backend.updates).toEqual([]);
+  expect(backend.calls).toContain('offer_draw');
 });
 
 test('la patta si può proporre solo dopo una mossa a testa', async ({ page }) => {
@@ -183,14 +184,19 @@ test('la patta si può proporre solo dopo una mossa a testa', async ({ page }) =
   await expect(panel.getByRole('button', { name: 'Patta proposta' })).toBeDisabled();
 });
 
-test('il matto si salva da solo, senza chiudere la finestra', async ({ page }) => {
-  const backend = await openOnlineGame(page, { playAs: 'black', moves: ['f2f3', 'e7e5', 'g2g4'] });
+test('il matto deciso dal database arriva con la variazione del punteggio', async ({ page }) => {
+  await openOnlineGame(page, {
+    playAs: 'black',
+    moves: ['f2f3', 'e7e5', 'g2g4'],
+    onMove: { result: 'black', winner_id: ME.id, end_reason: 'checkmate', host_rating_change: -16, guest_rating_change: 16 },
+  });
+  await expect(page.getByLabel('Punteggio Elo 1216')).toBeVisible();
   await play(page, 'd8h4');
 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Hai vinto' })).toBeVisible();
   await expect(dialog.getByText('anna vince per scacco matto.')).toBeVisible();
-  await expect.poll(() => backend.updates).toEqual([{ status: 'complete', result: 'black', winner_id: ME.id }]);
+  await expect(dialog.getByText('Punteggio Elo: +16.')).toBeVisible();
 });
 
 test('online si sceglie il pezzo della promozione', async ({ page }) => {
@@ -217,7 +223,7 @@ test('ricaricare la pagina non restituisce tempo', async ({ page }) => {
 test('il tempo scaduto chiude la partita', async ({ page }) => {
   const backend = await openOnlineGame(page, { moves: ['e2e4', 'e7e5'], secondsAgo: 599 });
   await expect(page.getByRole('dialog').getByText('bruno vince per il tempo.')).toBeVisible();
-  expect(backend.updates).toEqual([{ status: 'complete', result: 'black', winner_id: OPPONENT.id }]);
+  await expect.poll(() => backend.calls).toContain('claim_timeout');
 });
 
 test('elenco mosse e PGN nella partita in due sullo stesso dispositivo', async ({ page, context }) => {
@@ -237,4 +243,63 @@ test('la stessa posizione per la terza volta è patta', async ({ page }) => {
   await expect(page.locator('#g1 img')).toBeVisible();
   await play(page, 'g1f3', 'g8f6', 'f3g1', 'f6g8', 'g1f3', 'g8f6', 'f3g1', 'f6g8');
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Patta' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Patta: stessa posizione per la terza volta.')).toBeVisible();
+});
+
+test("l'analisi segna l'errore e mostra la mossa migliore sulla scacchiera", async ({ page }) => {
+  const answers = [[0.3, 'e2e4'], [-0.2, 'e7e5'], [-0.4, 'b1c3'], [null, 'd8h4']] as const;
+  let requests = 0;
+  await page.route('**/api/stockfish?**', (route) => {
+    requests += 1;
+    const [, turn, , , , number] = new URL(route.request().url()).searchParams.get('fen')!.split(' ');
+    const [evaluation, move] = answers[(Number(number) - 1) * 2 + (turn === 'b' ? 1 : 0)];
+    return route.fulfill({ json: { success: true, source: 'stockfish', move, bestmove: move, evaluation, mate: evaluation === null ? -1 : null, continuation: '' } });
+  });
+  await page.goto('/chessboard?mode=multiplayer&time=600');
+  await expect(page.locator('#g1 img')).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Analisi' });
+  await play(page, 'f2f3', 'e7e5', 'g2g4');
+  await expect(panel).toHaveCount(0);
+  await play(page, 'd8h4');
+  await page.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
+
+  await panel.getByRole('button', { name: 'Analizza' }).click();
+  await expect(panel.getByRole('row', { name: 'Errori gravi 1 0' })).toBeVisible();
+  // La posizione di matto non ha bisogno del motore.
+  expect(requests).toBe(4);
+
+  const mistake = panel.getByRole('button', { name: /2\. g4 Errore grave/ });
+  await expect(mistake).toContainText('Migliore: Cc3');
+  await mistake.click();
+  await expect(page.locator('#g2 img')).toBeVisible();
+  await expect(page.locator('#g2')).toHaveClass(/is-review-played/);
+  await expect(page.locator('#c3')).toHaveClass(/is-review-best/);
+
+  await panel.getByRole('button', { name: 'Posizione finale' }).click();
+  await expect(page.locator('#g2 img')).toHaveCount(0);
+  await expect(page.locator('#h4 img')).toBeVisible();
+});
+
+test("se il motore non risponde l'analisi si ferma e si può riprovare", async ({ page }) => {
+  await page.route('**/api/stockfish?**', (route) => route.fulfill({
+    json: { success: true, source: 'local-fallback', move: 'e2e4', bestmove: 'bestmove e2e4', evaluation: null, mate: null, continuation: '' },
+  }));
+  await page.goto('/chessboard?mode=multiplayer&time=600');
+  await expect(page.locator('#g1 img')).toBeVisible();
+  await play(page, 'f2f3', 'e7e5', 'g2g4', 'd8h4');
+  await page.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
+  const panel = page.getByRole('region', { name: 'Analisi' });
+  await panel.getByRole('button', { name: 'Analizza' }).click();
+  await expect(panel.getByText('Il motore non risponde. Riprova tra qualche minuto.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Riprova' })).toBeEnabled();
+});
+
+test('i suoni si spengono e la scelta resta', async ({ page }) => {
+  await page.goto('/chessboard?mode=multiplayer&time=600');
+  const sounds = page.getByRole('button', { name: 'Suoni' });
+  await expect(sounds).toHaveAttribute('aria-pressed', 'true');
+  await sounds.click();
+  await expect(sounds).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(sounds).toHaveAttribute('aria-pressed', 'false');
 });

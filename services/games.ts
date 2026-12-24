@@ -88,9 +88,9 @@ export const getGame = async (gameId: string): Promise<GameSummary | null> => {
   return data as GameSummary | null;
 };
 
-type GameAction = 'resign_game' | 'offer_draw' | 'decline_draw' | 'request_rematch';
+type GameAction = 'resign_game' | 'offer_draw' | 'decline_draw' | 'request_rematch' | 'claim_timeout';
 
-/** Abbandono, patta e rivincita: il database controlla chi gioca e chi può farlo. */
+/** Abbandono, patta, tempo e rivincita: il database controlla chi gioca e chi può farlo. */
 export const runGameAction = async (action: GameAction, gameId: string): Promise<void> => {
   const { error } = await supabase.rpc(action, { target_game_id: gameId });
   if (error) throw error;

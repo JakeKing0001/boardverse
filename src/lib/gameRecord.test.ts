@@ -53,7 +53,7 @@ describe("elenco mosse", () => {
 describe("esito", () => {
   it("riconosce matto e triplice ripetizione", () => {
     expect(getPositionOutcome(STANDARD_START_FEN, FOOLS_MATE)).toEqual({ result: "black", reason: "checkmate" });
-    expect(getPositionOutcome(STANDARD_START_FEN, REPETITION)).toEqual({ result: "draw", reason: "draw" });
+    expect(getPositionOutcome(STANDARD_START_FEN, REPETITION)).toEqual({ result: "draw", reason: "repetition" });
     expect(getPositionOutcome(STANDARD_START_FEN, REPETITION.slice(0, 7))).toBeNull();
   });
 
@@ -61,7 +61,7 @@ describe("esito", () => {
     const game = { status: "complete", result: "white" } as const;
     expect(getOnlineOutcome({ ...game, end_reason: "resignation" }, moves("e2e4"))?.reason).toBe("resignation");
     expect(getOnlineOutcome({ ...game, result: "draw", end_reason: "agreement" }, [])?.reason).toBe("agreement");
-    expect(getOnlineOutcome(game, moves("e2e4"))?.reason).toBe("time");
+    expect(getOnlineOutcome(game, moves("e2e4"))?.reason).toBe("timeout");
     expect(getOnlineOutcome({ ...game, result: "black" }, FOOLS_MATE)?.reason).toBe("checkmate");
     expect(getOnlineOutcome({ status: "playing", result: null }, moves("e2e4"))).toBeNull();
   });

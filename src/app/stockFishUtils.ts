@@ -7,6 +7,8 @@ export interface StockfishData {
   mate: number | null;
   continuation: string;
   warning?: string;
+  /** Secondi da aspettare quando il motore ha ricevuto troppe richieste. */
+  retryAfter?: number;
 }
 
 interface StockfishError {

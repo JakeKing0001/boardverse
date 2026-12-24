@@ -26,7 +26,7 @@ const pieceMap: Record<string, string> = {
  * @remarks
  * - Uses context to manage active and hovered pieces.
  * - Only allows interaction if the piece color matches the current player's color.
- * - Fetches piece images from chess.com based on type and color.
+ * - Uses the SVG set in public/pieces, chosen by type and color.
  */
 export default function Piece({ type }: PieceProps) {
     const { activePiece, setActivePiece, isWhite, hoverPiece, setHoverPiece } = usePieceContext();

@@ -5,10 +5,10 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data: https://www.chess.com https://*.supabase.co",
+  "img-src 'self' blob: data: https://*.supabase.co",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-  "media-src 'self' https://www.chess.com",
+  "media-src 'self'",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -23,14 +23,6 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['127.0.0.1'],
   turbopack: {
     root: process.cwd(),
-  },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'www.chess.com',
-      },
-    ],
   },
   async headers() {
     return [

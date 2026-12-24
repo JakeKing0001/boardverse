@@ -19,6 +19,7 @@ export interface UserStatistics {
   bestWinStreak: number;
   averageGameDurationSeconds: number;
   experiencePoints: number;
+  rating: number;
   ranking: number;
   totalPlayers: number;
   monthly: MonthlyStatistic[];
@@ -35,6 +36,7 @@ export const emptyStatistics: UserStatistics = {
   bestWinStreak: 0,
   averageGameDurationSeconds: 0,
   experiencePoints: 0,
+  rating: 1200,
   ranking: 1,
   totalPlayers: 1,
   monthly: [],

@@ -3,12 +3,13 @@ export interface CompletedChallenge {
   challenge_id: number;
 }
 
-export const setChallengeComplete = async (challengeID: number) => {
+/** `moves` sono tutte le mosse in notazione UCI, risposte comprese: il database le controlla. */
+export const setChallengeComplete = async (challengeID: number, moves: string[]) => {
   const { getApiHeaders } = await import('../lib/api');
   const response = await fetch('/api/challengeComplete', {
     method: 'POST',
     headers: await getApiHeaders(),
-    body: JSON.stringify({ challengeID }),
+    body: JSON.stringify({ challengeID, moves }),
   });
 
   if (!response.ok) {

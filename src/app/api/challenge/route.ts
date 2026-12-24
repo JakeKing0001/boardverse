@@ -18,7 +18,7 @@ export const GET = async (req: Request) => {
     const supabase = createServerSupabase(req);
     const { data, error } = await supabase
       .from('challenges')
-      .select('id, fen, number_moves, created_at, cpu_moves, title, description, difficulty, theme, rating, hint, sort_order')
+      .select('id, fen, number_moves, created_at, cpu_moves, title, description, difficulty, theme, rating, hint, sort_order, translations')
       .order('sort_order', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true });
 

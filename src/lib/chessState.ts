@@ -10,6 +10,8 @@ export interface ReplayableMove {
   ply?: number;
 }
 
+export type DrawReason = "stalemate" | "insufficient_material" | "fifty_moves" | "repetition";
+
 export interface ChessPosition {
   fen: string;
   board: string[][];
@@ -17,6 +19,7 @@ export interface ChessPosition {
   isCheck: boolean;
   isCheckmate: boolean;
   isDraw: boolean;
+  drawReason: DrawReason | null;
 }
 
 export const parseFenBoard = (fen: string): string[][] => {
@@ -45,6 +48,14 @@ export const parseFenBoard = (fen: string): string[][] => {
   });
 };
 
+/** Stesso ordine usato dal database quando valgono più motivi insieme. */
+function getDrawReason(chess: Chess): DrawReason | null {
+  if (chess.isStalemate()) return "stalemate";
+  if (chess.isInsufficientMaterial()) return "insufficient_material";
+  if (chess.isDrawByFiftyMoves()) return "fifty_moves";
+  return chess.isThreefoldRepetition() ? "repetition" : null;
+}
+
 export const replayStoredMoves = (
   initialFen: string,
   moves: ReplayableMove[],
@@ -69,12 +80,14 @@ export const replayStoredMoves = (
   }
 
   const fen = chess.fen();
+  const drawReason = chess.isCheckmate() ? null : getDrawReason(chess);
   return {
     fen,
     board: parseFenBoard(fen),
     turn: chess.turn(),
     isCheck: chess.isCheck(),
     isCheckmate: chess.isCheckmate(),
-    isDraw: chess.isDraw(),
+    isDraw: drawReason !== null,
+    drawReason,
   };
 };

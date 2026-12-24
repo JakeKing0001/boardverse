@@ -9,6 +9,7 @@ interface CheckMateModalProps {
   isWhite: boolean;
   isChallenge: boolean;
   isDraw?: boolean;
+  drawText?: string;
 }
 
 const CheckMateModal: React.FC<CheckMateModalProps> = ({
@@ -16,6 +17,7 @@ const CheckMateModal: React.FC<CheckMateModalProps> = ({
   isWhite,
   isChallenge,
   isDraw = false,
+  drawText,
 }) => {
   const { t } = usePieceContext();
   const winnerColor = !isWhite ? t.white : t.black;
@@ -30,7 +32,7 @@ const CheckMateModal: React.FC<CheckMateModalProps> = ({
       title={isDraw ? t.drawTitle : t.checkMateTitle}
       description={
         isDraw ? (
-          <strong>{t.drawText}</strong>
+          <strong>{drawText ?? t.drawText}</strong>
         ) : (
           <>
             <strong>{winnerColor}</strong> {t.checkMateText}

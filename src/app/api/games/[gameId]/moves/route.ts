@@ -1,11 +1,9 @@
-import { Chess, type Square } from 'chess.js';
 import { NextResponse } from 'next/server';
 import { createServerSupabase } from '../../../../../../lib/supabaseServer';
 import {
   AuthenticationError,
   requireAuthenticatedProfile,
 } from '../../../../../../lib/serverAuth';
-import { replayStoredMoves, STANDARD_START_FEN } from '../../../../../lib/chessState';
 
 const SQUARE_PATTERN = /^[a-h][1-8]$/;
 const UUID_PATTERN =
@@ -38,67 +36,21 @@ export const POST = async (
       return NextResponse.json({ error: 'Invalid move' }, { status: 400 });
     }
 
-    const [{ data: game, error: gameError }, { data: storedMoves, error: movesError }] =
-      await Promise.all([
-        supabase
-          .from('games')
-          .select('id,status,host_id,guest_id')
-          .eq('id', gameId)
-          .single(),
-        supabase
-          .from('game_moves')
-          .select('from_sq,to_sq,promotion,ply')
-          .eq('game_id', gameId)
-          .order('ply', { ascending: true }),
-      ]);
-
-    if (gameError || !game || game.status !== 'playing' || movesError) {
-      return NextResponse.json({ error: 'Active game not found' }, { status: 404 });
-    }
-
-    let chess: Chess;
-    try {
-      const currentPosition = replayStoredMoves(
-        STANDARD_START_FEN,
-        storedMoves ?? [],
-      );
-      chess = new Chess(currentPosition.fen);
-    } catch (error) {
-      console.error('Invalid stored game position:', error);
-      return NextResponse.json(
-        { error: 'Stored game position is invalid' },
-        { status: 409 },
-      );
-    }
-
-    let legalMove;
-    try {
-      legalMove = chess.move({
-        from: from as Square,
-        to: to as Square,
-        promotion: promotion ?? 'q',
-      });
-    } catch {
-      legalMove = null;
-    }
-
-    if (!legalMove) {
-      return NextResponse.json({ error: 'Illegal move' }, { status: 422 });
-    }
-
+    // Turno, regole e tempo li controlla il database.
     const { data, error } = await supabase.rpc('submit_game_move', {
       target_game_id: gameId,
       target_from_sq: from,
       target_to_sq: to,
-      target_promotion: legalMove.promotion ?? null,
+      target_promotion: promotion ?? null,
     });
 
-    if (error || !data?.[0]) {
-      console.error('Move submission error:', error?.message ?? 'No move returned');
-      return NextResponse.json(
-        { error: 'Move rejected or turn already changed' },
-        { status: 409 },
-      );
+    if (error) {
+      console.error('Move submission error:', error.message);
+      const status = { '42501': 403, P0002: 404, '23514': 422 }[error.code] ?? 409;
+      return NextResponse.json({ error: 'Move rejected' }, { status });
+    }
+    if (!data?.[0]) {
+      return NextResponse.json({ error: 'Time is over' }, { status: 409 });
     }
 
     return NextResponse.json(data[0], { status: 201 });

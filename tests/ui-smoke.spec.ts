@@ -15,9 +15,14 @@ async function openChallenge(page: Page, fen: string, cpuMoves: string[]) {
       difficulty: 'intermediate',
       theme: 'Prova',
       rating: 1200,
-      hint: null,
+      hint: 'Guarda la colonna aperta.',
       sort_order: 1,
+      translations: { en: { title: 'Test puzzle', hint: 'Look at the open file.' } },
     }]),
+  }));
+  await page.route('**/rest/v1/rpc/get_daily_challenge', (route) => route.fulfill({
+    json: { day: '2026-12-24', challengeId: 900, solvedDays: null },
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
   }));
   await page.goto('/challenge');
   await page.getByRole('link', { name: /1\. Sfida di prova/ }).click();
@@ -130,14 +135,14 @@ test('muovere un pedone mantiene il DOM sincronizzato con React', async ({ page 
 
   const fromSquare = page.locator('#e2');
   const toSquare = page.locator('#e4');
-  await expect(fromSquare.locator('img')).toHaveAttribute('src', /wp\.png$/);
+  await expect(fromSquare.locator('img')).toHaveAttribute('src', /wp\.svg$/);
 
   await fromSquare.click();
   await expect(toSquare).toHaveClass(/move-quiet/);
   await toSquare.click();
 
   await expect(fromSquare.locator('img')).toHaveCount(0);
-  await expect(toSquare.locator('img')).toHaveAttribute('src', /wp\.png$/);
+  await expect(toSquare.locator('img')).toHaveAttribute('src', /wp\.svg$/);
   await page.waitForTimeout(250);
 
   expect(pageErrors).toEqual([]);
@@ -154,7 +159,7 @@ test('la visuale passa da 2D a 3D durante la partita senza perdere la posizione'
 
   await page.locator('#e2').click();
   await page.locator('#e4').click();
-  await expect(page.locator('#e4 img')).toHaveAttribute('src', /wp\.png$/);
+  await expect(page.locator('#e4 img')).toHaveAttribute('src', /wp\.svg$/);
 
   const threeDimensionalView = page.getByRole('button', { name: 'Visuale 3D' });
   await threeDimensionalView.click();
@@ -178,7 +183,7 @@ test('la visuale passa da 2D a 3D durante la partita senza perdere la posizione'
   await twoDimensionalView.click();
   await expect(twoDimensionalView).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#e2 img')).toHaveCount(0);
-  await expect(page.locator('#e4 img')).toHaveAttribute('src', /wp\.png$/);
+  await expect(page.locator('#e4 img')).toHaveAttribute('src', /wp\.svg$/);
 
   expect(pageErrors).toEqual([]);
 });
@@ -211,7 +216,7 @@ test('ChooseTime conserva la modalità e avvia anche un tempo personalizzato', a
 
   await startButton.click();
   await page.waitForURL('**/chessboard?mode=ai&time=45&difficulty=5');
-  await expect(page.locator('#e2 img')).toHaveAttribute('src', /wp\.png$/);
+  await expect(page.locator('#e2 img')).toHaveAttribute('src', /wp\.svg$/);
 });
 
 test('la modalità IA usa la route interna e applica una sola risposta valida', async ({ page }) => {
@@ -254,7 +259,7 @@ test('la modalità IA usa la route interna e applica una sola risposta valida', 
   await toSquare.click();
 
   await expect(page.getByRole('status')).toContainText('Stockfish sta pensando');
-  await expect(page.locator('#e5 img')).toHaveAttribute('src', /bp\.png$/, { timeout: 15_000 });
+  await expect(page.locator('#e5 img')).toHaveAttribute('src', /bp\.svg$/, { timeout: 15_000 });
   await expect(page.locator('#e7 img')).toHaveCount(0);
 
   expect(apiRequests).toHaveLength(1);
@@ -350,13 +355,34 @@ for (const challenge of multiMoveChallenges) {
       await page.locator(`#${to}`).click();
       const reply = challenge.replies[index];
       if (reply) {
-        await expect(page.locator(`#${reply} img`)).toHaveAttribute('src', /\/b[a-z]\.png$/);
+        await expect(page.locator(`#${reply} img`)).toHaveAttribute('src', /\/b[a-z]\.svg$/);
       }
     }
 
     await expect(page.getByRole('dialog', { name: 'Scacco matto' })).toBeVisible();
   });
 }
+
+test('sfida del giorno: suggerimento, testi tradotti e serie senza account', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('boardverse-daily-days')) localStorage.setItem('boardverse-daily-days', '["2026-12-22","2026-12-23"]');
+  });
+  await openChallenge(page, '6k1/5ppp/8/8/2Q5/8/5PPP/6K1 w - - 0 1', []);
+  await page.getByRole('button', { name: 'Suggerimento' }).click();
+  await expect(page.getByText('Guarda la colonna aperta.')).toBeVisible();
+  await page.locator('#c4').click();
+  await page.locator('#c8').click();
+  await expect(page.getByRole('dialog', { name: 'Scacco matto' })).toBeVisible();
+
+  await page.goto('/challenge');
+  const daily = page.getByRole('link', { name: /Sfida del giorno/ });
+  await expect(daily).toContainText('Risolta. La prossima esce a mezzanotte, ora italiana.');
+  await expect(daily).toContainText('Giorni di fila: 3');
+
+  await page.evaluate(() => localStorage.setItem('boardverse-guest-language', 'en'));
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Daily puzzle/ })).toContainText('Test puzzle');
+});
 
 test('una sfida sbagliata finisce con un messaggio invece di bloccarsi', async ({ page }) => {
   // Donna in c8 dà scacco ma non matto: il re esce da h7.

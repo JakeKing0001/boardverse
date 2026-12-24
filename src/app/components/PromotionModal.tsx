@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import React from 'react';
 import { pieceImageUrl } from '../../lib/pieceImages';
 import { usePieceContext } from './PieceContext';
@@ -31,7 +30,8 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ onPromotionComplete, is
               onClick={() => onPromotionComplete(piece)}
               className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--bv-line)] bg-[var(--bv-surface-muted)] transition-colors hover:border-[var(--bv-primary)]"
             >
-              <Image
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={pieceImageUrl(isWhite ? piece.toUpperCase() : piece)}
                 alt=""
                 width={62}

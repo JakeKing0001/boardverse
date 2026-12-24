@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import type { GameSummary } from "../types/domain";
+import type { GameEndReason, GameSummary } from "../types/domain";
 import { replayStoredMoves, STANDARD_START_FEN, type ReplayableMove } from "./chessState";
 
 export interface TimedMove extends ReplayableMove {
@@ -8,7 +8,7 @@ export interface TimedMove extends ReplayableMove {
 
 export interface GameOutcome {
   result: "white" | "black" | "draw";
-  reason: "checkmate" | "draw" | "time" | "resignation" | "agreement";
+  reason: GameEndReason;
 }
 
 export interface GameClocks {
@@ -94,7 +94,7 @@ export function getPositionOutcome(
   if (position.isCheckmate) {
     return { result: position.turn === "w" ? "black" : "white", reason: "checkmate" };
   }
-  return position.isDraw ? { result: "draw", reason: "draw" } : null;
+  return position.drawReason ? { result: "draw", reason: position.drawReason } : null;
 }
 
 export function getOnlineOutcome(
@@ -104,8 +104,9 @@ export function getOnlineOutcome(
   const fromPosition = getPositionOutcome(STANDARD_START_FEN, moves);
   if (game.status !== "complete" || !game.result) return fromPosition;
   if (game.end_reason) return { result: game.result, reason: game.end_reason };
+  // Partite chiuse prima che il database salvasse il motivo.
   if (fromPosition?.result === game.result) return fromPosition;
-  return { result: game.result, reason: game.result === "draw" ? "draw" : "time" };
+  return { result: game.result, reason: game.result === "draw" ? "agreement" : "timeout" };
 }
 
 /**

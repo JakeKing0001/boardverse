@@ -38,6 +38,8 @@ captures, castling, check and the last move receive distinct visual feedback.
 ## Engineering highlights
 
 - **Realtime multiplayer:** create or join private timed rooms and persist moves.
+- **Games refereed by the database:** PL/pgSQL functions check every online move, detect mate, draws and lost time, and update an Elo rating. Clients cannot write results.
+- **Post-game analysis and daily puzzle:** Stockfish marks inaccuracies, mistakes and blunders with the better move; one puzzle a day is shared by every player, with a streak.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
 - **Chess intelligence:** `chess.js`, custom state logic and a Stockfish integration cover legal play and AI training.

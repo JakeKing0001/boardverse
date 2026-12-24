@@ -544,10 +544,19 @@ li + li > .bv-row {
   border: 1px solid transparent;
   border-radius: 0.4rem;
   padding: 0.55rem 0.85rem;
+  white-space: nowrap;
   color: var(--bv-muted);
   font-size: 0.85rem;
   font-weight: 600;
   transition: color 140ms ease, background-color 140ms ease;
+}
+
+/* Sul telefono resta libero l'angolo del pulsante del menu. */
+@media (max-width: 639px) {
+  .board-view-switcher button {
+    gap: 0.35rem;
+    padding: 0.55rem 0.6rem;
+  }
 }
 
 .board-view-switcher button:hover {
@@ -568,6 +577,14 @@ li + li > .bv-row {
   align-items: center;
   gap: 0.55rem;
   transform: translateX(-50%);
+}
+
+@media (max-width: 639px) {
+  .board-3d-top-hud {
+    right: 0.75rem;
+    left: auto;
+    transform: none;
+  }
 }
 
 .board-view-switcher-immersive {
@@ -787,6 +804,14 @@ li + li > .bv-row {
   z-index: 20;
   pointer-events: none;
   transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.board-square.is-review-played {
+  background: #d9634f;
+}
+
+.board-square.is-review-best {
+  background: #4f9d69;
 }
 
 .board-square.is-selected {

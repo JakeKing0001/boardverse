@@ -1,6 +1,16 @@
 export type GameStatus = 'waiting' | 'playing' | 'complete';
 export type GameResult = 'white' | 'black' | 'draw' | null;
 
+export type GameEndReason =
+  | 'checkmate'
+  | 'timeout'
+  | 'resignation'
+  | 'agreement'
+  | 'stalemate'
+  | 'repetition'
+  | 'fifty_moves'
+  | 'insufficient_material';
+
 export interface GameSummary {
   id: string;
   name: string;
@@ -14,7 +24,10 @@ export interface GameSummary {
   time: number;
   created_at: string;
   completed_at?: string | null;
-  end_reason?: 'resignation' | 'agreement' | null;
+  end_reason?: GameEndReason | null;
+  /** Variazione del punteggio Elo, null se la partita non conta. */
+  host_rating_change?: number | null;
+  guest_rating_change?: number | null;
   draw_offer_by?: number | null;
   rematch_offer_by?: number | null;
   rematch_game_id?: string | null;
@@ -68,6 +81,7 @@ export interface UserProfile {
   language?: string | null;
   theme?: string | null;
   last_seen?: string | null;
+  rating?: number;
   notifications_email?: boolean;
   notifications_app?: boolean;
   newsletter?: boolean;

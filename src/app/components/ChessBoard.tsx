@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useEffect, useMemo, useRef, JSX } from 'react';
 import dynamic from 'next/dynamic';
-import { Box, Grid3X3 } from 'lucide-react';
+import { Box, Grid3X3, Volume2, VolumeX } from 'lucide-react';
 import Piece from './Piece';
 import {
     clearMoveHighlights,
@@ -20,15 +20,18 @@ import ChessMoves from './ChessMoves';
 import MovesModal from './MovesModal';
 import MoveList from './MoveList';
 import OnlineGamePanel, { chessboardUrl } from './OnlineGamePanel';
+import ChallengePanel from './ChallengePanel';
+import GameAnalysis from './GameAnalysis';
 import GameResultModal from './GameResultModal';
 import { setChallengeComplete } from '../../../services/challengeComplete';
+import { rememberGuestSolution } from '../../../services/dailyChallenge';
 import { supabase } from '../../../lib/supabase';
 import { debugLog } from '../../../lib/debug';
 import { useSearchParams } from 'next/navigation';
 import { Chess, type Square } from 'chess.js';
 import toast from 'react-hot-toast';
 import { runGameAction, submitGameMove, type StoredGameMove } from '../../../services/games';
-import type { GameSummary } from '../../types/domain';
+import type { GameEndReason, GameSummary } from '../../types/domain';
 import {
     parseFenBoard,
     replayStoredMoves,
@@ -44,7 +47,9 @@ import {
 } from '../../lib/stockfish';
 import { getLegalMoveTargets } from '../../lib/chessView';
 import { formatText } from '../../lib/formatText';
-import { getClocks, getOnlineOutcome, getPositionOutcome, mergeMoves } from '../../lib/gameRecord';
+import { getClocks, getMoveRows, getOnlineOutcome, getPositionOutcome, mergeMoves } from '../../lib/gameRecord';
+import type { FlaggedMove } from '../../lib/analysis';
+import { areSoundsEnabled, playSound, setSoundsEnabled, soundForMove } from '../../lib/sounds';
 
 function Loading3D() {
     const { t } = usePieceContext();
@@ -62,6 +67,20 @@ const ChessBoard3D = dynamic(() => import('./ChessBoard3D'), {
 
 // Margine prima di segnare il tempo scaduto: una mossa già inviata può essere in arrivo.
 const TIMEOUT_GRACE_MS = 1_500;
+const TIMEOUT_RETRY_MS = 5_000;
+
+const DRAW_TEXTS: Partial<Record<GameEndReason, string>> = {
+    agreement: 'drawAgreement',
+    stalemate: 'drawStalemate',
+    repetition: 'drawRepetition',
+    fifty_moves: 'drawFiftyMoves',
+    insufficient_material: 'drawMaterial',
+};
+const WIN_TEXTS: Partial<Record<GameEndReason, string>> = {
+    checkmate: 'winCheckmate',
+    resignation: 'winResignation',
+    timeout: 'winTime',
+};
 
 type BoardView = '2d' | '3d';
 
@@ -95,6 +114,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const [movesList, setMovesList] = useState<StoredGameMove[]>([]);
     const movesRef = useRef<StoredGameMove[]>([]);
     const drawnRef = useRef(false);
+    // Vero se nella sfida il Nero ha dovuto rispondere con una mossa non prevista.
+    const offScript = useRef(false);
     const moveInFlight = useRef(false);
     const [serverOffset, setServerOffset] = useState(0);
     const [lastMove, setLastMove] = useState<string | null>(null);
@@ -103,8 +124,11 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const stockfishDifficulty = normalizeStockfishDifficulty(searchParams.get('difficulty'));
     const stockfishDepth = stockfishDepthForDifficulty(stockfishDifficulty);
     const stockfishLevel = STOCKFISH_LEVELS[stockfishDifficulty - 1];
-    const { isGameOver, setIsGameOver, selectedPiece, setSelectedPiece, user, allUsers, challenges, setChallenges, darkMode, t } = usePieceContext();
+    const { isGameOver, setIsGameOver, selectedPiece, setSelectedPiece, user, allUsers, challenges, setChallenges, darkMode, language, t } = usePieceContext();
     const [boardView, setBoardView] = useState<BoardView>('2d');
+    const [soundsOn, setSoundsOn] = useState(true);
+    const [reviewed, setReviewed] = useState<FlaggedMove | null>(null);
+    const boardRef = useRef<HTMLDivElement>(null);
 
     const hostUser = allUsers.find((u) => u.id === gameData?.host_id);
     const guestUser = allUsers.find((u) => u.id === gameData?.guest_id);
@@ -195,6 +219,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         if (savedView === '2d' || savedView === '3d') {
             setBoardView(savedView);
         }
+        setSoundsOn(areSoundsEnabled());
     }, []);
 
     useEffect(() => {
@@ -242,30 +267,14 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         setBlackCastling(blackKingSide || blackQueenSide);
     }, [blackKingSide, blackQueenSide]);
 
-    // Load CPU moves for the current challenge
-    interface Challenge { id: number; fen: string; cpu_moves?: string[] | string | null; number_moves?: number; }
+    const challenge = mode === 'challenge'
+        ? challenges.find((candidate) => candidate.fen === fen_challenge)
+        : undefined;
+
+    // Risposte previste del Nero per la sfida aperta.
     useEffect(() => {
-        if (mode === 'challenge' && fen_challenge) {
-            const challenge = challenges.find((ch: Challenge) => ch.fen === fen_challenge);
-           if (challenge) {
-                const { cpu_moves } = challenge;
-                let moves: string[] = [];
-                if (Array.isArray(cpu_moves)) {
-                    moves = cpu_moves;
-                } else if (typeof cpu_moves === 'string') {
-                    try {
-                        const parsed = JSON.parse(cpu_moves);
-                        if (Array.isArray(parsed)) {
-                            moves = parsed.map((m) => String(m));
-                        }
-                    } catch (e) {
-                        console.error('Failed to parse cpu moves', e);
-                    }
-                }
-                setCpuMoves(moves);
-            }
-        }
-    }, [mode, fen_challenge, challenges]);
+        setCpuMoves(challenge?.cpu_moves ?? []);
+    }, [challenge]);
 
     useEffect(() => {
         setFenState(initialFEN);
@@ -322,40 +331,65 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         () => (mode === 'online' ? onlineOutcome : getPositionOutcome(initialFEN, movesList)) !== null,
         [initialFEN, mode, movesList, onlineOutcome],
     );
-    const clocks = useMemo(() => {
-        if (mode !== 'online') return undefined;
-        const decidedByPosition = onlineOutcome?.reason === 'checkmate' || onlineOutcome?.reason === 'draw';
-        return getClocks(time, movesList, decidedByPosition ? null : gameData?.completed_at);
-    }, [gameData?.completed_at, mode, movesList, onlineOutcome?.reason, time]);
+    const clocks = useMemo(
+        () => (mode === 'online' ? getClocks(time, movesList, gameData?.completed_at) : undefined),
+        [gameData?.completed_at, mode, movesList, time],
+    );
 
-    // Matto, patta e tempo scaduto si salvano da soli, senza aspettare che
-    // qualcuno chiuda la finestra. Se scrivono entrambi il risultato è lo stesso.
+    // Il risultato lo decide il database. Matto e patta li registra insieme alla
+    // mossa, quindi basta rileggere la partita; il tempo scaduto va segnalato.
     const gameStatus = gameData?.status;
-    const hostId = gameData?.host_id;
-    const guestId = gameData?.guest_id;
-    const positionResult = onlineOutcome?.result ?? null;
+    const decidedByPosition = onlineOutcome !== null;
     useEffect(() => {
-        const result = positionResult ?? (isGameOver || null);
-        if (!isPlayer || gameStatus !== 'playing' || !result) return;
+        if (!isPlayer || gameStatus !== 'playing') return;
+        if (decidedByPosition) {
+            void onGameChange?.();
+            return;
+        }
+        if (!isGameOver) return;
 
-        const timeout = window.setTimeout(async () => {
-            const { error } = await supabase
-                .from('games')
-                .update({
-                    status: 'complete',
-                    result,
-                    winner_id: result === 'draw' ? null : result === 'white' ? hostId : guestId,
-                })
-                .eq('id', gameId);
-            const current = await onGameChange?.();
-            // L'avversario può aver chiuso la partita, o mosso, un attimo prima.
-            if (error && positionResult && current?.status !== 'complete') {
-                console.error('Unable to save the game result:', error);
-                toast.error(t.gameResultError);
+        const claimTimeout = async () => {
+            try {
+                await runGameAction('claim_timeout', gameId);
+            } catch (error) {
+                // Per il database può restare ancora un attimo: si riprova.
+                console.warn('Timeout not accepted yet:', error);
             }
-        }, positionResult ? 0 : TIMEOUT_GRACE_MS);
-        return () => window.clearTimeout(timeout);
-    }, [gameId, gameStatus, guestId, hostId, isGameOver, isPlayer, onGameChange, positionResult, t]);
+            await onGameChange?.();
+        };
+        const timeout = window.setTimeout(claimTimeout, TIMEOUT_GRACE_MS);
+        const retry = window.setInterval(claimTimeout, TIMEOUT_RETRY_MS);
+        return () => {
+            window.clearTimeout(timeout);
+            window.clearInterval(retry);
+        };
+    }, [decidedByPosition, gameId, gameStatus, isGameOver, isPlayer, onGameChange]);
+
+    // Un suono per ogni nuova mossa e uno alla fine, non quando si riapre una partita.
+    const isFinished = isOver || (mode !== 'online' && isGameOver !== '');
+    const heard = useRef({ moves: movesList.length, finished: isFinished });
+    useEffect(() => {
+        const previous = heard.current;
+        heard.current = { moves: movesList.length, finished: isFinished };
+        if (!soundsOn) return;
+        if (isFinished && !previous.finished) {
+            playSound('end');
+        } else if (movesList.length === previous.moves + 1) {
+            const row = getMoveRows(initialFEN, movesList).at(-1);
+            playSound(soundForMove(row?.black ?? row?.white ?? ''));
+        }
+    }, [initialFEN, isFinished, movesList, soundsOn]);
+
+    const toggleSounds = () => {
+        setSoundsEnabled(!soundsOn);
+        setSoundsOn(!soundsOn);
+        if (!soundsOn) playSound('move');
+    };
+
+    const reviewMove = (move: FlaggedMove | null) => {
+        setReviewed(move);
+        boardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
 
     // La finestra di fine partita si apre solo se la partita finisce adesso.
     const [resultDismissed, setResultDismissed] = useState(gameData?.status === 'complete');
@@ -429,7 +463,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             } catch (error) {
                 if (error instanceof DOMException && error.name === 'AbortError') return;
                 console.error('Analisi Stockfish non disponibile:', error);
-                toast.error('Il motore non riesce ad analizzare questa posizione. Riprova.');
+                toast.error(t.engineError);
             } finally {
                 if (active) setCpuMoveInProgress(false);
             }
@@ -440,7 +474,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             active = false;
             controller.abort();
         };
-    }, [fenState, mode, recordLocalMove, setSelectedPiece, stockfishDepth]);
+    }, [fenState, mode, recordLocalMove, setSelectedPiece, stockfishDepth, t]);
 
     useEffect(() => {
 
@@ -523,8 +557,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             receiveMove(await submitGameMove(gameId, { from, to: square, promotion }));
         } catch (error) {
             console.error('Unable to submit online move:', error);
-            toast.error(t.moveRejected);
-            await onGameChange?.();
+            // Il tempo può essere finito, o l'avversario può aver abbandonato.
+            const current = await onGameChange?.();
+            if (current?.status !== 'complete') toast.error(t.moveRejected);
         } finally {
             moveInFlight.current = false;
             setSelectedPiece(null);
@@ -610,16 +645,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             setIsDrawState(false);
             setShowCheckMateDiv(true);
             if (mode === 'challenge') {
-                const challenge = challenges.find(
-                    (candidate: Challenge) => candidate.fen === fen_challenge,
-                );
-                if (challenge?.id !== undefined && user?.id !== undefined) {
-                    try {
-                        await setChallengeComplete(challenge.id);
-                    } catch (error) {
-                        console.error('Unable to complete challenge:', error);
-                    }
-                }
+                if (offScript.current) toast(t.challengeNotForced);
+                else if (challenge) void saveSolution(challenge.id);
             }
         } else if (chess.isDraw() || isDrawn) {
             setIsDrawState(true);
@@ -641,12 +668,28 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
     }
 
+    async function saveSolution(challengeId: number) {
+        try {
+            if (user) {
+                await setChallengeComplete(challengeId, movesRef.current.map(
+                    (move) => `${move.from_sq}${move.to_sq}${move.promotion ?? ''}`,
+                ));
+            } else {
+                await rememberGuestSolution(challengeId);
+            }
+        } catch (error) {
+            console.error('Unable to complete challenge:', error);
+            toast.error(t.challengeSaveError);
+        }
+    }
+
     // La difesa gioca la mossa prevista dalla sfida. Se il giocatore ha scelto
     // un'altra mossa legale quella risposta può non esistere più: in quel caso
     // si usa una mossa legale qualsiasi, così la partita non resta bloccata.
     function replyInChallenge(fen: string, scriptedMove: string) {
         const reply = isLegalUciMove(fen, scriptedMove) ? scriptedMove : chooseFallbackMove(fen);
         if (!reply) return;
+        if (reply !== scriptedMove) offScript.current = true;
 
         setCpuIndex((previous) => previous + 1);
         setCpuMoveInProgress(true);
@@ -670,6 +713,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     //---------------------------------------------------------------------
 
     async function handleSquareClick(square: string) {
+        if (reviewed) return;
         if (mode === 'ai') {
             const currentTurn = new Chess(fenState).turn();
             if (cpuMoveInProgress || currentTurn === 'b') return;
@@ -682,191 +726,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
 
         await handleLocalBoardClick(square);
-        return;
-
-        /*
-         * Legacy DOM-based move path retained temporarily for reference while
-         * all active moves now flow through chess.js in handleLocalBoardClick.
-         *
-        if (mode !== 'ai' && isWhite || true) {
-
-            if (document.getElementById(square)?.classList.contains('bg-purple-400/75')) {
-                if (isWhite) {
-                    if (getWhiteCastling()) {
-                        performCastling(true, getWhiteCastling(), square);
-                        setWhiteCastling(false);
-                    }
-                } else {
-                    if (getBlackCastling()) {
-                        performCastling(false, getBlackCastling(), square);
-                        setBlackCastling(false);
-                    }
-                }
-            }
-
-            if (selectedPiece !== null) {
-
-                if (!document.getElementById(square)?.hasChildNodes() ||
-                    !document.getElementById(square)?.children[0]?.getAttribute('src')?.includes(`https://www.chess.com/chess-themes/pieces/neo/150/${isWhite ? 'w' : 'b'}`)) {
-                    const fromPiece = document.getElementById(selectedPiece)?.children[0]?.getAttribute('src') || '';
-                    const targetPiece = document.getElementById(square)?.children[0]?.getAttribute('src') || '';
-                    const isPawn = fromPiece.includes('wp') || fromPiece.includes('bp');
-                    const isCapture = !!targetPiece;
-
-                    if (selectedPiece === 'e1') { setWhiteKingSide(false); setWhiteQueenSide(false); }
-                    if (selectedPiece === 'h1') { setWhiteKingSide(false); }
-                    if (selectedPiece === 'a1') { setWhiteQueenSide(false); }
-                    if (selectedPiece === 'e8') { setBlackKingSide(false); setBlackQueenSide(false); }
-                    if (selectedPiece === 'h8') { setBlackKingSide(false); }
-                    if (selectedPiece === 'a8') { setBlackQueenSide(false); }
-
-                    if (square === 'a1') { setWhiteQueenSide(false); }
-                    if (square === 'h1') { setWhiteKingSide(false); }
-                    if (square === 'a8') { setBlackQueenSide(false); }
-                    if (square === 'h8') { setBlackKingSide(false); }
-
-                    if (isPawn && Math.abs(parseInt(selectedPiece[1]) - parseInt(square[1])) === 2) {
-                        const epRank = (parseInt(selectedPiece[1]) + parseInt(square[1])) / 2;
-                        enPassant = selectedPiece[0] + epRank;
-                    } else {
-                        enPassant = '';
-                    }
-
-                    if (isPawn || isCapture) {
-                        setHalfmoveClock(0);
-                    } else {
-                        setHalfmoveClock(h => h + 1);
-                    }
-
-                    if (!isWhite) {
-                        setFullmoveNumber(f => f + 1);
-                    }
-                    getLastMove(selectedPiece, square);
-                    movePiece(selectedPiece, square);
-                    setSelectedPiece(null); // Deseleziona il pezzo attivo
-                    squares.forEach((square) => {
-                        const div = document.getElementById(square.props.id) as HTMLElement;
-                        if (div) {
-                            if (div.classList.contains('bg-blue-400/75')) {
-                                // calcola la casella del pedone catturato
-                                const file = square.props.id[0];                // es. 'e'
-                                const rank = square.props.id[1];               // es. '5'
-                                const capturedRank = isWhite            // se è bianco, il pedone avversario era un passo più sotto
-                                    ? String(Number(rank) + 1)
-                                    : String(Number(rank) - 1);
-
-                                // aggiorna lo stato della scacchiera
-                                setBoard(prevBoard => {
-                                    const newBoard = prevBoard.map(row => [...row]);
-                                    const rowIdx = 8 - Number(capturedRank);
-                                    const colIdx = file.charCodeAt(0) - 97;
-                                    newBoard[rowIdx][colIdx] = "";
-                                    return newBoard;
-                                });
-                            }
-                        }
-                    });
-                    await checkPromotion();
-                    enableOtherMoves();
-                    const newFen = createFEN();
-                    setFenState(newFen);
-                    fen = newFen;
-                    actualMove = selectedPiece + square;
-                    if (mode === 'online' && gameId && user) {
-                        await supabase.from('game_moves').insert([{
-                            game_id: gameId,
-                            from_sq: selectedPiece,
-                            to_sq: square,
-                            moved_by: user.id,
-                            created_at: new Date().toISOString(),
-                        }]);
-                    }
-                    setIsWhite(!isWhite);
-                    if (window.innerWidth < 768 && mode === 'multiplayer') {
-                        setShouldRotate(prev => !prev);
-                    } else {
-                        setShouldRotate(false);
-                    }
-                    debugLog('Turno del: ' + (!isWhite ? 'bianco' : 'nero'));
-                    if (!cpuMoveInProgress && (checkMoves ?? -1) > 0) {
-                        setCheckMoves((prev) => Math.max((prev ?? 0) - 1, 0)); // Decrementa ma si ferma a zero
-                    }
-                    // Check if the opponent is in check after the move
-                    const opponentInCheck = getCheck(newFen);
-                    setIsInCheck(opponentInCheck);
-
-                    if (opponentInCheck) {
-                        if (getCheckmate(newFen)) {
-                            setIsDrawState(false);
-                            setShowCheckMateDiv(true);
-                            if (mode === 'challenge') {
-                                try {
-                                    let challengeIdToSet = challenges[0]?.id;
-                                    // Cerca l'id della challenge corrispondente al fen_challenge
-                                    if (fen_challenge && Array.isArray(challenges)) {
-                                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                        const foundChallenge = challenges.find((ch: Challenge) => ch.fen === fen_challenge);
-                                        if (foundChallenge) {
-                                            challengeIdToSet = foundChallenge.id;
-                                        }
-                                    }
-                                    if (user?.id !== undefined && challengeIdToSet !== undefined) {
-                                        await setChallengeComplete(challengeIdToSet);
-                                    } else {
-                                        debugWarn('userID or challengeID is undefined');
-                                    }
-                                } catch (error) {
-                                    console.error(error);
-                                }
-                            }
-                        } else if (
-                            getDraw(newFen) ||
-                            getStalemate(newFen) ||
-                            getThreefoldRepetition(newFen) ||
-                            getInsufficientMaterial(newFen)
-                        ) {
-                            setIsDrawState(true);
-                            setShowCheckMateDiv(false);
-                        }
-                    }
-                    // Execute next CPU move in challenge mode
-                    if (mode === 'challenge' && cpuIndex < cpuMoves.length) {
-                        const cpuMove = cpuMoves[cpuIndex];
-                        const fromSquare = cpuMove.slice(0, 2);
-                        const toSquare = cpuMove.slice(2, 4);
-                        setCpuIndex(prev => prev + 1);
-                        setCpuMoveInProgress(true);
-                        setTimeout(() => {
-                            document.getElementById(fromSquare)?.click();
-                            setTimeout(() => {
-                                document.getElementById(toSquare)?.click();
-                                setCpuMoveInProgress(false);
-                            }, 500);
-                        }, 500);
-                    }
-                } else if (document.getElementById(square)?.children[0]?.getAttribute('src')?.includes(`https://www.chess.com/chess-themes/pieces/neo/150/${isWhite ? 'w' : 'b'}`)) {
-                    setSelectedPiece(null);
-                }
-            } else {
-                // Altrimenti, seleziona il pezzo
-                enableOtherMoves();
-                debugLog('Turno del: ' + (isWhite ? 'bianco' : 'nero'));
-
-                // Check if current player is in check
-                const currentPlayerInCheck = getCheck(fenState);
-                setIsInCheck(currentPlayerInCheck);
-
-                if (document.getElementById(square)?.hasChildNodes() && document.getElementById(square)?.children[0]?.getAttribute('src')?.includes(`https://www.chess.com/chess-themes/pieces/neo/150/${isWhite ? 'w' : 'b'}`)) {
-                    setSelectedPiece(square);
-                }
-                const subChoosedMoves = showPiece(square, isWhite, lastMove, fenState);
-                subMoves = subChoosedMoves;
-                disableOtherMoves(subChoosedMoves);
-                // keep current en passant state
-            }
-        }
-        */
     }
+
+    const shownBoard = reviewed ? parseFenBoard(reviewed.fenBefore) : board;
 
     function createBoard() {
 
@@ -881,7 +743,10 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 const isLightSquare = (i + j) % 2 === 0;
                 const showRank = j === colIndexes[0];
                 const showFile = i === rowIndexes[rowIndexes.length - 1];
-                const isCheckedKing = isInCheck && (
+                const reviewClass = !reviewed ? ''
+                    : squareId === reviewed.bestFrom || squareId === reviewed.bestTo ? 'is-review-best'
+                        : squareId === reviewed.from || squareId === reviewed.to ? 'is-review-played' : '';
+                const isCheckedKing = !reviewed && isInCheck && (
                     (isWhite && board[i][j] === 'K')
                     || (!isWhite && board[i][j] === 'k')
                 );
@@ -893,12 +758,12 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             darkMode
                                 ? isLightSquare ? 'board-square-night-light' : 'board-square-night-dark'
                                 : isLightSquare ? 'board-square-day-light' : 'board-square-day-dark'
-                        } ${selectedPiece === squareId ? 'is-selected' : ''} ${isCheckedKing ? 'is-king-in-check' : ''} ${shouldRotate ? 'rotate-180' : ''}`}
+                        } ${selectedPiece === squareId ? 'is-selected' : ''} ${isCheckedKing ? 'is-king-in-check' : ''} ${reviewClass} ${shouldRotate ? 'rotate-180' : ''}`}
                         onClick={() => {
                             handleSquareClick(squareId);
                         }}
                     >
-                        {board[i][j] && <Piece type={board[i][j]} id={`${letters[j]}${numbers[i]}`} />}
+                        {shownBoard[i][j] && <Piece type={shownBoard[i][j]} id={`${letters[j]}${numbers[i]}`} />}
                         {showRank && (
                             <span aria-hidden="true" className="board-coordinate left-1 top-0.5">
                                 {squareId[1]}
@@ -945,15 +810,20 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
     let outcomeText: string | null = null;
     if (onlineOutcome?.result === 'draw') {
-        outcomeText = onlineOutcome.reason === 'agreement' ? t.drawAgreement : t.drawText;
+        outcomeText = t[DRAW_TEXTS[onlineOutcome.reason] ?? 'drawText'];
     } else if (onlineOutcome) {
-        const template = {
-            checkmate: t.winCheckmate,
-            resignation: t.winResignation,
-            time: t.winTime,
-        }[onlineOutcome.reason as 'checkmate' | 'resignation' | 'time'];
-        outcomeText = formatText(template, { name: onlineOutcome.result === 'white' ? whiteName : blackName });
+        outcomeText = formatText(t[WIN_TEXTS[onlineOutcome.reason] ?? 'winCheckmate'], {
+            name: onlineOutcome.result === 'white' ? whiteName : blackName,
+        });
     }
+    const ratingChange = role === 'host' ? gameData?.host_rating_change : gameData?.guest_rating_change;
+    if (outcomeText && role !== 'spectator' && typeof ratingChange === 'number') {
+        outcomeText += ` ${formatText(t.ratingChange, {
+            n: new Intl.NumberFormat(language, { signDisplay: 'exceptZero' }).format(ratingChange),
+        })}`;
+    }
+    const localDrawReason = isDrawState ? getPositionOutcome(initialFEN, movesList)?.reason : undefined;
+    const canAnalyse = isFinished && mode !== 'challenge' && movesList.length > 1;
     const hasWon = onlineOutcome?.result === (role === 'host' ? 'white' : 'black');
 
     const requestRematch = async () => {
@@ -979,28 +849,31 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     );
 
     const renderBoardViewSwitcher = (immersive = false) => (
-        <div
-            role="group"
-            aria-label={t.boardViewLabel}
-            className={`board-view-switcher bv-glass-strong ${immersive ? 'board-view-switcher-immersive' : 'self-center xl:self-start'}`}
-        >
-            <button
-                type="button"
-                aria-pressed={boardView === '2d'}
-                onClick={() => changeBoardView('2d')}
-                className={boardView === '2d' ? 'is-active' : ''}
-            >
-                <Grid3X3 aria-hidden="true" className="h-4 w-4" />
-                {t.boardView2D}
-            </button>
-            <button
-                type="button"
-                aria-pressed={boardView === '3d'}
-                onClick={() => changeBoardView('3d')}
-                className={boardView === '3d' ? 'is-active' : ''}
-            >
-                <Box aria-hidden="true" className="h-4 w-4" />
-                {t.boardView3D}
+        <div className={`board-view-switcher bv-glass-strong ${immersive ? 'board-view-switcher-immersive' : 'self-end sm:self-center xl:self-start'}`}>
+            <div role="group" aria-label={t.boardViewLabel} className="flex gap-1">
+                <button
+                    type="button"
+                    aria-pressed={boardView === '2d'}
+                    onClick={() => changeBoardView('2d')}
+                    className={boardView === '2d' ? 'is-active' : ''}
+                >
+                    <Grid3X3 aria-hidden="true" className="h-4 w-4" />
+                    {t.boardView2D}
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={boardView === '3d'}
+                    onClick={() => changeBoardView('3d')}
+                    className={boardView === '3d' ? 'is-active' : ''}
+                >
+                    <Box aria-hidden="true" className="h-4 w-4" />
+                    {t.boardView3D}
+                </button>
+            </div>
+            <button type="button" aria-label={t.sounds} aria-pressed={soundsOn} title={t.sounds} onClick={toggleSounds}>
+                {soundsOn
+                    ? <Volume2 aria-hidden="true" className="h-5 w-5" />
+                    : <VolumeX aria-hidden="true" className="h-5 w-5" />}
             </button>
         </div>
     );
@@ -1008,7 +881,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     return (
         <>
             <Sidebar />
-            {isInCheck && <div aria-hidden="true" className="check-border-overlay" />}
+            {isInCheck && !reviewed && <div aria-hidden="true" className="check-border-overlay" />}
             {boardView === '3d' && (
                 <div className="board-3d-top-hud" aria-label={t.boardView3DMode}>
                     {renderBoardViewSwitcher(true)}
@@ -1031,7 +904,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 {mode === "online" && (
                     <div className={boardView === '3d'
                         ? 'board-3d-player-stack'
-                        : 'flex justify-center gap-6 pb-4 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
+                        : 'flex justify-center gap-4 pb-4 pl-14 sm:gap-6 sm:pl-0 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
 
                         {/* Nero */}
                         <div className={boardView === '3d'
@@ -1044,7 +917,12 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
-                            <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
+                            <span className="flex min-w-0 flex-col xl:items-center">
+                                <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
+                                {guestUser?.rating && (
+                                    <span aria-label={`${t.rating} ${guestUser.rating}`} className="text-sm font-semibold tabular-nums">{guestUser.rating}</span>
+                                )}
+                            </span>
                         </div>
 
                         <span className="self-center text-xl font-bold text-[var(--bv-muted)]">vs</span>
@@ -1060,7 +938,12 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
-                            <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
+                            <span className="flex min-w-0 flex-col xl:items-center">
+                                <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
+                                {hostUser?.rating && (
+                                    <span aria-label={`${t.rating} ${hostUser.rating}`} className="text-sm font-semibold tabular-nums">{hostUser.rating}</span>
+                                )}
+                            </span>
                         </div>
                     </div>
                 )}
@@ -1078,7 +961,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <PromotionModal onPromotionComplete={handlePromotionComplete} isWhite={isWhite} />
                     )}
                     {showCheckMateDiv && mode !== 'online' && (
-                        <CheckMateModal onCheckMateComplete={handleCheckMateComplete} isWhite={isWhite} isChallenge={mode === 'challenge'} isDraw={isDrawState} />
+                        <CheckMateModal onCheckMateComplete={handleCheckMateComplete} isWhite={isWhite} isChallenge={mode === 'challenge'} isDraw={isDrawState} drawText={localDrawReason && t[DRAW_TEXTS[localDrawReason] ?? 'drawText']} />
                     )}
                     {showTimerDiv && mode !== 'online' && (check_moves ?? 0) <= 0 && (
                         <TimerModal onTimerComplete={handleTimerComplete} isWhite={isWhite} />
@@ -1119,7 +1002,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
                     <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto xl:items-start xl:-translate-x-32">
                         {mode === 'ai' && boardView === '2d' && (
-                            <div className="self-center text-base font-semibold text-[var(--bv-muted)] xl:self-start">
+                            <div className="self-end text-base font-semibold text-[var(--bv-muted)] sm:self-center xl:self-start">
                                 {t.stockfishDifficulty}: {t[stockfishLevel.key]} · {stockfishDifficulty}/5
                             </div>
                         )}
@@ -1128,6 +1011,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         {/* Le due visuali condividono lo stesso stato di partita. */}
                         <div className="relative w-full">
                             <div
+                                ref={boardRef}
                                 aria-hidden={boardView !== '2d'}
                                 className={`board-frame relative w-full aspect-square rounded-xl border-[clamp(6px,1.2vw,12px)] p-0 border-[var(--bv-board-frame)] bg-[var(--bv-board-frame)] ${boardView === '2d' ? '' : 'hidden'}`}
                             >
@@ -1138,6 +1022,15 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             {boardView === '2d' && (
                                 <div className="board-side-panel">
                                     {onlinePanel}
+                                    {challenge && <ChallengePanel challenge={challenge} />}
+                                    {canAnalyse && (
+                                        <GameAnalysis
+                                            initialFen={initialFEN}
+                                            moves={movesList}
+                                            reviewed={reviewed}
+                                            onReview={reviewMove}
+                                        />
+                                    )}
                                     <MoveList
                                         initialFen={initialFEN}
                                         moves={movesList}
@@ -1156,7 +1049,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     {boardView === '3d' && (
                         <div className={`board-3d-frame board-3d-immersive ${darkMode ? 'is-dark' : 'is-light'}`}>
                             <ChessBoard3D
-                                board={board}
+                                board={shownBoard}
                                 selectedSquare={selectedPiece}
                                 legalMoves={legalMoveTargets}
                                 lastMove={lastMove}

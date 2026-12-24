@@ -145,12 +145,12 @@ export default function Statistics() {
               <p className="bv-lead mt-3">{t.statsIntro}</p>
             </div>
             {user && !isLoading && !error && (
-              <p className="text-base text-[var(--bv-muted)]">
-                {t.statsRanking}{' '}
-                <strong className="text-xl font-bold tabular-nums text-[var(--bv-text)]">
-                  {stats.ranking}/{stats.totalPlayers}
-                </strong>
-              </p>
+              <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-base text-[var(--bv-muted)] sm:text-right">
+                <dt>{t.rating}</dt>
+                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">{stats.rating}</dd>
+                <dt>{t.statsRanking}</dt>
+                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">{stats.ranking}/{stats.totalPlayers}</dd>
+              </dl>
             )}
           </header>
 

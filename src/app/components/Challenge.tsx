@@ -10,10 +10,13 @@ import {
   Target,
 } from 'lucide-react';
 import { formatText } from '../../lib/formatText';
+import { challengeHref } from './challengeHref';
+import DailyChallengeCard from './DailyChallengeCard';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import {
   getChallenge,
+  localizeChallenge,
   type ChallengeDifficulty,
   type ChessChallenge,
 } from '../../../services/challenge';
@@ -55,6 +58,7 @@ export default function Challenge() {
     user,
     t,
     darkMode,
+    language,
   } = usePieceContext();
   const [filter, setFilter] = useState<DifficultyFilter>('all');
   const [isLoading, setIsLoading] = useState(challenges.length === 0);
@@ -167,16 +171,19 @@ export default function Challenge() {
             </div>
           </header>
 
-          {nextChallenge && !isLoading && (
-            <Link href={challengeHref(nextChallenge)} className="bv-row bv-glass mb-8 rounded-2xl">
-              <Target aria-hidden="true" className="h-6 w-6 text-[var(--bv-primary)]" />
-              <span>
-                <span className="block text-sm text-[var(--bv-muted)]">{t.challengeNext}</span>
-                <span className="block text-lg font-bold">{nextChallenge.title}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="bv-row-arrow h-5 w-5" />
-            </Link>
-          )}
+          <div className="mb-8 grid gap-4 lg:grid-cols-2">
+            <DailyChallengeCard />
+            {nextChallenge && !isLoading && (
+              <Link href={challengeHref(nextChallenge)} className="bv-row bv-glass rounded-2xl">
+                <Target aria-hidden="true" className="h-6 w-6 text-[var(--bv-primary)]" />
+                <span>
+                  <span className="block text-sm text-[var(--bv-muted)]">{t.challengeNext}</span>
+                  <span className="block text-lg font-bold">{localizeChallenge(nextChallenge, language).title}</span>
+                </span>
+                <ChevronRight aria-hidden="true" className="bv-row-arrow h-5 w-5" />
+              </Link>
+            )}
+          </div>
 
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label={t.challengeFilter}>
@@ -245,19 +252,6 @@ export default function Challenge() {
   );
 }
 
-function challengeHref(challenge: ChessChallenge) {
-  return {
-    pathname: '/chessboard',
-    query: {
-      mode: 'challenge',
-      time: 0,
-      challengeId: challenge.id,
-      fen_challenge: challenge.fen,
-      check_moves: challenge.number_moves,
-    },
-  };
-}
-
 function ChallengeCard({
   challenge,
   isCompleted,
@@ -265,7 +259,8 @@ function ChallengeCard({
   challenge: ChessChallenge;
   isCompleted: boolean;
 }) {
-  const { t } = usePieceContext();
+  const { t, language } = usePieceContext();
+  const { title, description, theme } = localizeChallenge(challenge, language);
   const difficulty = difficultyDetails[challenge.difficulty] ?? difficultyDetails.beginner;
 
   return (
@@ -278,17 +273,17 @@ function ChallengeCard({
           <span className={`h-1.5 w-1.5 rounded-full ${difficulty.dot}`} />
           {t[difficulty.label]}
         </span>
-        <span className="mr-auto text-sm text-[var(--bv-muted)]">{challenge.theme}</span>
+        <span className="mr-auto text-sm text-[var(--bv-muted)]">{theme}</span>
         {isCompleted && (
           <CheckCircle2 className="h-6 w-6 text-[var(--bv-primary)]" aria-label={t.challengeDone} />
         )}
       </div>
 
       <h2 className="mt-4 text-xl font-bold tracking-tight">
-        {challenge.sort_order ?? challenge.id}. {challenge.title}
+        {challenge.sort_order ?? challenge.id}. {title}
       </h2>
       <p className="mt-2 line-clamp-3 flex-1 text-base leading-6 text-[var(--bv-muted)]">
-        {challenge.description}
+        {description}
       </p>
 
       <div className="mt-5 flex items-center justify-between border-t border-[var(--bv-line)] pt-3 text-base">

@@ -16,9 +16,16 @@ interface UpstreamStockfishResponse {
     success?: boolean;
     bestmove?: string;
     evaluation?: number | null;
-    mate?: number | null;
+    mate?: number | string | null;
     continuation?: string;
     error?: string;
+}
+
+/** Il servizio accetta poche richieste ogni 10 secondi, poi risponde 429. */
+class RateLimitError extends Error {
+    constructor(readonly retryAfter: number) {
+        super('Stockfish HTTP 429');
+    }
 }
 
 const wait = (milliseconds: number) => new Promise((resolve) => {
@@ -40,6 +47,9 @@ async function requestStockfish(fen: string, depth: number) {
             signal: controller.signal,
         });
 
+        if (response.status === 429) {
+            throw new RateLimitError(Number(response.headers.get('retry-after')) || 10);
+        }
         if (!response.ok) {
             throw new Error(`Stockfish HTTP ${response.status}`);
         }
@@ -84,6 +94,7 @@ export async function GET(request: NextRequest) {
     }
 
     let upstreamError = 'Servizio Stockfish non disponibile.';
+    let retryAfter: number | undefined;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
         try {
@@ -100,11 +111,19 @@ export async function GET(request: NextRequest) {
                 move,
                 bestmove: payload.bestmove,
                 evaluation: payload.evaluation ?? null,
-                mate: payload.mate ?? null,
+                // Il servizio manda il numero di mosse al matto come testo.
+                mate: payload.mate == null ? null : Number(payload.mate),
                 continuation: payload.continuation ?? '',
+            }, {
+                // La stessa posizione si richiede spesso: aperture, analisi ripetute.
+                headers: { 'Cache-Control': 'public, max-age=0, s-maxage=604800' },
             });
         } catch (error) {
             upstreamError = error instanceof Error ? error.message : upstreamError;
+            if (error instanceof RateLimitError) {
+                retryAfter = error.retryAfter;
+                break;
+            }
             if (attempt < MAX_ATTEMPTS) await wait(250 * attempt);
         }
     }
@@ -126,5 +145,6 @@ export async function GET(request: NextRequest) {
         mate: null,
         continuation: '',
         warning: upstreamError,
+        retryAfter,
     });
 }

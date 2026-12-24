@@ -263,7 +263,10 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
 
                     const users = [
                         ...directory.filter((candidate) => candidate.id !== currentUser.id),
-                        currentUser,
+                        {
+                            ...currentUser,
+                            rating: directory.find((candidate) => candidate.id === currentUser.id)?.rating,
+                        },
                     ];
                     setAllUsers(users);
                     setRequests_(formatFriendRequests(

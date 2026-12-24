@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import DailyChallengeCard from "./DailyChallengeCard";
 import GameModeList from "./GameModeList";
 import HomePuzzle from "./HomePuzzle";
 import NavBar from "./NavBar";
@@ -33,6 +34,10 @@ const MainPage = () => {
 
           <HomePuzzle />
         </section>
+
+        <div className="bv-shell">
+          <DailyChallengeCard />
+        </div>
 
         <section className="bv-shell py-8" aria-labelledby="home-modes-title">
           <h2 id="home-modes-title" className="mb-4 text-2xl font-bold tracking-tight">
