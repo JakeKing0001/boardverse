@@ -29,11 +29,12 @@ describe('telecamera della scacchiera 3D', () => {
     expect(box.right - box.left).toBeGreaterThan(width * 0.9);
   });
 
-  it.each([[740, 360], [844, 390], [1280, 800], [1920, 1080]])('su uno schermo orizzontale %ix%i la scacchiera sta intera', (width, height) => {
+  it.each([[568, 320], [640, 360], [740, 360], [844, 390], [1280, 800], [1920, 1080]])('su uno schermo orizzontale %ix%i la scacchiera sta intera', (width, height) => {
     const box = getBoardBox(width, height, false);
     expect(box.left).toBeGreaterThanOrEqual(0);
     expect(box.right).toBeLessThanOrEqual(width);
     expect(box.top).toBeGreaterThanOrEqual(0);
     expect(box.bottom).toBeLessThanOrEqual(height);
+    expect(box.bottom - box.top).toBeGreaterThan(height * 0.6);
   });
 });

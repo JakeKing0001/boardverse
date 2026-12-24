@@ -21,7 +21,7 @@ interface BoardView {
 /** Colloca la telecamera in modo che la scacchiera stia intera nello schermo. */
 export function getBoardView(width: number, height: number, isOnline: boolean): BoardView {
   // Come in globals.css: in verticale i comandi stanno sopra e sotto la scacchiera, altrimenti ai lati.
-  const isStacked = width <= 640 || (width <= 1024 && width < height);
+  const isStacked = width <= 1024 && width <= height;
   const top = isStacked ? (isOnline ? 150 : 70) : 0;
   const bottom = isStacked ? (isOnline ? 160 : 100) : 0;
   const freeHeight = Math.max(height - top - bottom, height / 3);

@@ -734,7 +734,7 @@ li + li > .bv-row {
 }
 
 /* In verticale i comandi stanno sopra e sotto la scacchiera: vedi boardCamera.ts. */
-@media (max-width: 640px), (max-width: 1024px) and (orientation: portrait) {
+@media (max-width: 1024px) and (orientation: portrait) {
   .board-3d-player-stack {
     top: auto;
     right: 0.55rem;
@@ -775,18 +775,26 @@ li + li > .bv-row {
   }
 
   .board-3d-actions {
-    width: min(22rem, calc(100vw - 26rem));
+    width: min(22rem, calc(100vw - 23.5rem));
   }
 
   .board-3d-actions section {
     padding: 0.35rem;
   }
 
-  .board-3d-actions button {
-    padding-inline: 0.5rem;
+  .board-3d-actions section > div {
+    flex-wrap: nowrap;
   }
 
-  .board-3d-actions button svg {
+  .board-3d-actions button {
+    padding: 0.25rem 0.4rem;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .board-3d-actions button svg,
+  .board-view-switcher-immersive [role='group'] svg {
     display: none;
   }
 
