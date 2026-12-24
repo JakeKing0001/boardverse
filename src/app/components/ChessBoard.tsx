@@ -934,7 +934,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 alt=""
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
+                            <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
                                 <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
                                 {guestUser?.rating && (
@@ -955,7 +955,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 alt=""
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className={boardView === '3d' ? 'mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
+                            <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
                                 <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
                                 {hostUser?.rating && (
@@ -999,7 +999,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <MovesModal onMovesComplete={handleMovesComplete} />
                     )}
                     {boardView === '3d' && engineStatus && (
-                        <div className="absolute left-1/2 top-24 z-40 -translate-x-1/2 rounded-xl border border-[var(--bv-line)] bg-[var(--bv-surface)] px-4 py-2 text-base font-semibold text-[var(--bv-text)]">
+                        <div className="board-3d-status rounded-xl border border-[var(--bv-line)] bg-[var(--bv-surface)] px-4 py-2 text-base font-semibold text-[var(--bv-text)]">
                             {engineStatus}
                         </div>
                     )}
@@ -1062,6 +1062,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 orientation={role === 'guest' || shouldRotate ? 'black' : 'white'}
                                 darkMode={darkMode}
                                 immersive
+                                isOnline={mode === 'online'}
                                 label={t.boardView3D}
                                 fallbackText={t.boardViewUnavailable}
                                 onSquareClick={handleSquareClick}

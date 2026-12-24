@@ -1,8 +1,10 @@
 "use client";
 
 import { ContactShadows, OrbitControls, PerspectiveCamera } from '@react-three/drei';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import React, { memo, useMemo, useState } from 'react';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
+import { CAMERA_FOV, CAMERA_TARGET, getBoardView } from '../../lib/boardCamera';
 import type { LegalMoveTarget, MoveHighlight } from '../../lib/chessView';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
@@ -17,6 +19,8 @@ interface ChessBoard3DProps {
   orientation: 'white' | 'black';
   darkMode: boolean;
   immersive?: boolean;
+  /** Nelle partite online ci sono più comandi intorno alla scacchiera. */
+  isOnline: boolean;
   label: string;
   fallbackText: string;
   onSquareClick: (square: string) => void | Promise<void>;
@@ -386,6 +390,7 @@ function ChessScene({
   orientation,
   darkMode,
   immersive,
+  isOnline,
   onSquareClick,
 }: Omit<ChessBoard3DProps, 'board' | 'label' | 'fallbackText'> & { squares: SceneSquare[] }) {
   const legalMoveMap = useMemo(
@@ -397,13 +402,23 @@ function ChessScene({
     [lastMove],
   );
   const checkedPiece = isInCheck ? (whiteToMove ? 'K' : 'k') : null;
+  const { width, height } = useThree((state) => state.size);
+  const cameraRef = useRef<ThreePerspectiveCamera>(null);
+  const { position: cameraPosition, distance, shift } = useMemo(
+    () => getBoardView(width, height, isOnline),
+    [height, isOnline, width],
+  );
+
+  useLayoutEffect(() => {
+    cameraRef.current?.setViewOffset(width, height, 0, shift, width, height);
+  }, [height, shift, width]);
 
   return (
     <>
       {immersive && (
         <>
           <color attach="background" args={[darkMode ? '#050b12' : '#dfece6']} />
-          <fog attach="fog" args={[darkMode ? '#050b12' : '#dfece6', 14, 34]} />
+          <fog attach="fog" args={[darkMode ? '#050b12' : '#dfece6', distance, distance + 20]} />
           <mesh receiveShadow position={[0, -0.43, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[60, 60]} />
             <meshStandardMaterial
@@ -418,7 +433,7 @@ function ChessScene({
           />
         </>
       )}
-      <PerspectiveCamera makeDefault fov={immersive ? 40 : 43} position={immersive ? [0, 9.2, 10.8] : [0, 8.5, 8.8]} />
+      <PerspectiveCamera ref={cameraRef} makeDefault fov={CAMERA_FOV} position={cameraPosition} />
       <ambientLight intensity={0.78} />
       <hemisphereLight args={[darkMode ? '#9bd8ff' : '#fff8df', darkMode ? '#07101b' : '#6b4533', 1.1]} />
       <directionalLight
@@ -466,10 +481,10 @@ function ChessScene({
       <ContactShadows position={[0, -0.38, 0]} scale={11} opacity={0.42} blur={2.5} far={5} />
       <OrbitControls
         makeDefault
-        target={[0, 0.1, 0]}
+        target={CAMERA_TARGET}
         enablePan={false}
         minDistance={immersive ? 7.2 : 8.6}
-        maxDistance={immersive ? 18 : 15}
+        maxDistance={Math.max(18, distance * 1.25)}
         minPolarAngle={immersive ? 0.36 : 0.48}
         maxPolarAngle={immersive ? 1.42 : 1.34}
         dampingFactor={0.08}
@@ -488,6 +503,7 @@ export default function ChessBoard3D({
   orientation,
   darkMode,
   immersive = false,
+  isOnline,
   label,
   fallbackText,
   onSquareClick,
@@ -505,7 +521,8 @@ export default function ChessBoard3D({
     <div className="board-3d-stage" role="group" aria-label={label}>
       <Canvas
         shadows
-        dpr={[1, 1.55]}
+        // Sugli schermi piccoli i pixel sono pochi: si può disegnare più nitido.
+        dpr={[1, window.innerWidth <= 640 ? 2 : 1.55]}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         fallback={(
           <div role="alert" className="grid h-full place-items-center p-8 text-center font-bold text-[var(--bv-text)]">
@@ -523,6 +540,7 @@ export default function ChessBoard3D({
           orientation={orientation}
           darkMode={darkMode}
           immersive={immersive}
+          isOnline={isOnline}
           onSquareClick={onSquareClick}
         />
       </Canvas>

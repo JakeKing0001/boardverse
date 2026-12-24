@@ -519,13 +519,17 @@ li + li > .bv-row {
   }
 }
 
-.board-3d-actions {
+.board-3d-actions,
+.board-3d-status {
   position: fixed;
   top: 4.75rem;
   left: 50%;
   z-index: 50;
-  width: min(24rem, calc(100vw - 1.5rem));
   transform: translateX(-50%);
+}
+
+.board-3d-actions {
+  width: min(24rem, calc(100vw - 1.5rem));
 }
 
 .board-view-switcher {
@@ -727,22 +731,18 @@ li + li > .bv-row {
     min-height: 2.8rem;
     padding-inline: 0.7rem;
   }
+}
 
+/* In verticale i comandi stanno sopra e sotto la scacchiera: vedi boardCamera.ts. */
+@media (max-width: 640px), (max-width: 1024px) and (orientation: portrait) {
   .board-3d-player-stack {
     top: auto;
-    bottom: 5.2rem;
-    left: 0.6rem;
+    right: 0.55rem;
+    bottom: 6.6rem;
+    left: 0.55rem;
     flex-direction: row;
+    justify-content: space-between;
     transform: none;
-  }
-
-  .board-3d-player-stack > div {
-    min-width: auto;
-    padding: 0.5rem;
-  }
-
-  .board-3d-player-stack > span {
-    display: none;
   }
 
   .board-3d-timers {
@@ -755,9 +755,75 @@ li + li > .bv-row {
     gap: 0.45rem;
     transform: none;
   }
+}
 
+/* Telefono in orizzontale: i comandi vanno in un'unica riga in alto. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .board-3d-top-hud {
+    top: 0.65rem;
+    right: auto;
+    left: 4.5rem;
+    transform: none;
+  }
+
+  .board-3d-actions,
+  .board-3d-status {
+    top: 0.65rem;
+    right: 0.75rem;
+    left: auto;
+    transform: none;
+  }
+
+  .board-3d-actions {
+    width: min(22rem, calc(100vw - 26rem));
+  }
+
+  .board-3d-actions section {
+    padding: 0.35rem;
+  }
+
+  .board-3d-actions button {
+    padding-inline: 0.5rem;
+  }
+
+  .board-3d-actions button svg {
+    display: none;
+  }
+
+  .board-3d-timers > * {
+    min-width: 6.5rem;
+    padding: 0.6rem 0.75rem;
+  }
+}
+
+@media (max-width: 640px),
+  (max-width: 1024px) and (orientation: portrait),
+  (max-height: 500px) and (orientation: landscape) {
+  .board-3d-player-stack > div {
+    min-width: 0;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0.3rem 0.65rem 0.3rem 0.35rem;
+  }
+
+  .board-3d-player-stack img {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-width: 3px;
+  }
+
+  .board-3d-player-stack > span,
   .board-3d-immersive .board-3d-hint {
     display: none;
+  }
+
+  /* Il colore è già scritto sugli orologi: qui resta solo per i lettori di schermo. */
+  .board-3d-player-color {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
