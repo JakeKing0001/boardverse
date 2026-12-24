@@ -4,7 +4,7 @@ import AboutPage from '../components/About'
 
 export const metadata: Metadata = {
   title: 'Chi siamo',
-  description: 'Scopri la storia, la missione e i valori di BoardVerse.',
+  description: 'Chi ha fatto BoardVerse, quando è nato e cosa si può fare sul sito.',
 }
 
 /**

@@ -3,8 +3,8 @@ import React from "react";
 import MainPage from "./components/MainPage";
 
 export const metadata: Metadata = {
-  title: "Scacchi online e allenamento",
-  description: "Gioca a scacchi, risolvi challenge e segui i tuoi progressi con BoardVerse.",
+  title: "Scacchi in due, online o contro Stockfish",
+  description: "Gioca a scacchi senza account in due sullo stesso schermo o contro Stockfish, oppure crea una stanza online.",
 };
 
 /**

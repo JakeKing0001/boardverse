@@ -10,13 +10,13 @@ import {
   Clock3,
   Flame,
   Gamepad2,
-  Medal,
   RefreshCw,
   Sparkles,
   Target,
   TrendingUp,
   Trophy,
 } from 'lucide-react';
+import { formatText } from '../../lib/formatText';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import {
@@ -47,17 +47,17 @@ const chartLoading = () => <div className="h-[280px] animate-pulse rounded-2xl b
 const ProgressChart = dynamic(
   () => import('./charts/StatisticsCharts').then((module) => module.ProgressChart),
   { ssr: false, loading: chartLoading },
-) as ComponentType<{ data: ProgressPoint[]; darkMode: boolean }>;
+) as ComponentType<{ data: ProgressPoint[]; darkMode: boolean; matchesLabel: string; winsLabel: string }>;
 
 const PerformancePieChart = dynamic(
   () => import('./charts/StatisticsCharts').then((module) => module.PerformancePieChart),
   { ssr: false, loading: chartLoading },
-) as ComponentType<{ data: PerformancePoint[]; darkMode: boolean }>;
+) as ComponentType<{ data: PerformancePoint[]; darkMode: boolean; emptyLabel: string }>;
 
 const WeeklyActivityChart = dynamic(
   () => import('./charts/StatisticsCharts').then((module) => module.WeeklyActivityChart),
   { ssr: false, loading: chartLoading },
-) as ComponentType<{ data: WeeklyPoint[]; darkMode: boolean }>;
+) as ComponentType<{ data: WeeklyPoint[]; darkMode: boolean; matchesLabel: string }>;
 
 export default function Statistics() {
   const { user, t, darkMode, language } = usePieceContext();
@@ -81,7 +81,7 @@ export default function Statistics() {
         if (active) setStats(data);
       })
       .catch(() => {
-        if (active) setError('Non è stato possibile caricare le statistiche.');
+        if (active) setError('statsLoadError');
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -118,7 +118,7 @@ export default function Statistics() {
 
   const performanceData = useMemo<PerformancePoint[]>(
     () => [
-      { name: t.wins || 'Vittorie', value: stats.wins, color: darkMode ? '#34d399' : '#059669' },
+      { name: t.wins || 'Vittorie', value: stats.wins, color: darkMode ? '#74cfa6' : '#17704f' },
       { name: t.losses || 'Sconfitte', value: stats.losses, color: darkMode ? '#fb7185' : '#e11d48' },
       { name: t.draws || 'Pareggi', value: stats.draws, color: darkMode ? '#fbbf24' : '#d97706' },
     ],
@@ -136,40 +136,22 @@ export default function Statistics() {
       </div>
 
       <main
-        className="bv-page-with-nav relative min-h-screen overflow-hidden px-4 pb-20 text-[var(--bv-text)] sm:px-6"
+        className="bv-page-with-nav min-h-screen px-4 pb-10 text-[var(--bv-text)] sm:px-6"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_6%,rgba(16,185,129,0.14),transparent_30%),radial-gradient(circle_at_88%_18%,rgba(245,158,11,0.12),transparent_26%)]" />
-        <div className="relative mx-auto max-w-6xl">
-          <header
-            className={`bv-glass bv-liquid mb-7 overflow-hidden rounded-3xl border p-6 shadow-xl sm:p-8 ${
-              darkMode
-                ? 'border-white/10 bg-slate-900/80 shadow-black/20'
-                : 'border-white/80 bg-white/80 shadow-emerald-900/10'
-            } backdrop-blur-xl`}
-          >
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <span className={`mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold ${darkMode ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-800'}`}>
-                  <Activity className="h-4 w-4" />
-                  Dati aggiornati dalle tue partite
-                </span>
-                <h1 className="text-3xl font-black tracking-tight sm:text-5xl">
-                  {t.statistics || 'Statistiche'}
-                </h1>
-                <p className={`mt-3 max-w-xl leading-7 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
-                  Una vista reale di risultati, costanza e attività di {user?.username || 'BoardVerse'}.
-                </p>
-              </div>
-              {user && !isLoading && !error && (
-                <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${darkMode ? 'border-white/10 bg-white/5' : 'border-amber-100 bg-amber-50'}`}>
-                  <Medal className={`h-8 w-8 ${darkMode ? 'text-amber-300' : 'text-amber-600'}`} />
-                  <div>
-                    <p className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>Classifica</p>
-                    <p className="text-lg font-black tabular-nums">#{stats.ranking} <span className="text-sm font-medium opacity-60">su {stats.totalPlayers}</span></p>
-                  </div>
-                </div>
-              )}
+        <div className="mx-auto max-w-6xl py-10 sm:py-12">
+          <header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="bv-page-title">{t.statistics}</h1>
+              <p className="bv-lead mt-3">{t.statsIntro}</p>
             </div>
+            {user && !isLoading && !error && (
+              <p className="text-base text-[var(--bv-muted)]">
+                {t.statsRanking}{' '}
+                <strong className="text-xl font-bold tabular-nums text-[var(--bv-text)]">
+                  {stats.ranking}/{stats.totalPlayers}
+                </strong>
+              </p>
+            )}
           </header>
 
           {!user ? (
@@ -177,14 +159,14 @@ export default function Statistics() {
           ) : isLoading ? (
             <StatisticsSkeleton darkMode={darkMode} />
           ) : error ? (
-            <ErrorState message={error} darkMode={darkMode} />
+            <ErrorState message={t[error]} darkMode={darkMode} />
           ) : (
             <>
-              <section className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Riepilogo statistiche">
+              <section className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={t.statistics}>
                 <StatCard
                   label={t.matchesPlayed || 'Partite giocate'}
                   value={stats.matchesPlayed.toLocaleString(locale)}
-                  note={`${stats.draws} pareggi`}
+                  note={formatText(t.statsDrawsNote, { n: stats.draws })}
                   icon={Gamepad2}
                   accent="sky"
                   darkMode={darkMode}
@@ -192,46 +174,46 @@ export default function Statistics() {
                 <StatCard
                   label={t.wins || 'Vittorie'}
                   value={stats.wins.toLocaleString(locale)}
-                  note={`${stats.losses} sconfitte`}
+                  note={formatText(t.statsLossesNote, { n: stats.losses })}
                   icon={Trophy}
                   accent="emerald"
                   darkMode={darkMode}
                 />
                 <StatCard
-                  label="Percentuale vittorie"
+                  label={t.statsWinRate}
                   value={`${winRate}%`}
-                  note={stats.matchesPlayed ? 'Su partite completate' : 'Gioca la prima partita'}
+                  note={t.statsWinRateNote}
                   icon={TrendingUp}
                   accent="amber"
                   darkMode={darkMode}
                 />
                 <StatCard
-                  label="Punti esperienza"
+                  label={t.statsXp}
                   value={stats.experiencePoints.toLocaleString(locale)}
-                  note={`${stats.challengesCompleted} challenge completate`}
+                  note={formatText(t.statsChallengesNote, { n: stats.challengesCompleted })}
                   icon={Sparkles}
-                  accent="violet"
+                  accent="emerald"
                   darkMode={darkMode}
                 />
               </section>
 
               <section className="mb-7 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
                 <ChartCard
-                  title="Progressi negli ultimi 6 mesi"
-                  description="Partite completate e vittorie, mese per mese."
+                  title={t.statsSixMonths}
+                  description={t.statsSixMonthsNote}
                   icon={BarChart3}
                   darkMode={darkMode}
                 >
-                  <ProgressChart data={progressData} darkMode={darkMode} />
+                  <ProgressChart data={progressData} darkMode={darkMode} matchesLabel={t.matchesPlayed} winsLabel={t.wins} />
                 </ChartCard>
 
                 <ChartCard
-                  title="Bilancio risultati"
-                  description="Distribuzione delle partite completate."
+                  title={t.statsResults}
+                  description={t.statsResultsNote}
                   icon={Target}
                   darkMode={darkMode}
                 >
-                  <PerformancePieChart data={performanceData} darkMode={darkMode} />
+                  <PerformancePieChart data={performanceData} darkMode={darkMode} emptyLabel={t.statsNoData} />
                   <div className="mt-2 flex flex-wrap justify-center gap-4">
                     {performanceData.map((item) => (
                       <div key={item.name} className="flex items-center gap-2 text-sm">
@@ -246,34 +228,34 @@ export default function Statistics() {
 
               <section className="mb-7 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
                 <ChartCard
-                  title="Attività degli ultimi 7 giorni"
-                  description="Quante partite hai completato ogni giorno."
+                  title={t.statsSevenDays}
+                  description={t.statsSevenDaysNote}
                   icon={Activity}
                   darkMode={darkMode}
                 >
-                  <WeeklyActivityChart data={weeklyData} darkMode={darkMode} />
+                  <WeeklyActivityChart data={weeklyData} darkMode={darkMode} matchesLabel={t.matchesPlayed} />
                 </ChartCard>
 
                 <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
                   <InsightCard
                     icon={Flame}
-                    title="Serie attuale"
-                    value={`${stats.currentWinStreak} vittorie`}
-                    note={`Record personale: ${stats.bestWinStreak}`}
+                    title={t.statsStreak}
+                    value={String(stats.currentWinStreak)}
+                    note={formatText(t.statsStreakNote, { n: stats.bestWinStreak })}
                     darkMode={darkMode}
                   />
                   <InsightCard
                     icon={Clock3}
-                    title="Durata media"
+                    title={t.statsDuration}
                     value={formatDuration(stats.averageGameDurationSeconds)}
-                    note="Per partita completata"
+                    note={t.statsDurationNote}
                     darkMode={darkMode}
                   />
                   <InsightCard
                     icon={CircleEqual}
-                    title="Challenge"
+                    title={t.challenge}
                     value={stats.challengesCompleted.toLocaleString(locale)}
-                    note="Puzzle risolti correttamente"
+                    note={t.statsSolvedNote}
                     darkMode={darkMode}
                   />
                 </div>
@@ -282,10 +264,10 @@ export default function Statistics() {
               {stats.matchesPlayed === 0 && stats.challengesCompleted === 0 && (
                 <div className={`rounded-3xl border p-6 text-center ${darkMode ? 'border-emerald-400/20 bg-emerald-400/5' : 'border-emerald-200 bg-emerald-50'}`}>
                   <Target className="mx-auto mb-3 h-9 w-9 text-emerald-500" />
-                  <h2 className="text-xl font-black">Il tuo percorso parte da qui</h2>
-                  <p className={`mt-2 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>Completa una partita o una challenge: i grafici si aggiorneranno automaticamente.</p>
-                  <Link href="/challenge" className="mt-4 inline-flex rounded-full bg-emerald-600 px-5 py-2.5 font-bold text-white no-underline hover:bg-emerald-700">
-                    Inizia una challenge
+                  <h2 className="text-xl font-black">{t.statsEmptyTitle}</h2>
+                  <p className={`mt-2 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.statsEmptyBody}</p>
+                  <Link href="/challenge" className="bv-button-primary mt-4">
+                    {t.challenge}
                   </Link>
                 </div>
               )}
@@ -297,13 +279,12 @@ export default function Statistics() {
   );
 }
 
-type Accent = 'sky' | 'emerald' | 'amber' | 'violet';
+type Accent = 'sky' | 'emerald' | 'amber';
 
 const accentClasses: Record<Accent, { icon: string; value: string }> = {
   sky: { icon: 'bg-sky-500/10 text-sky-500', value: 'text-sky-600 dark:text-sky-300' },
   emerald: { icon: 'bg-emerald-500/10 text-emerald-500', value: 'text-emerald-700 dark:text-emerald-300' },
   amber: { icon: 'bg-amber-500/10 text-amber-500', value: 'text-amber-700 dark:text-amber-300' },
-  violet: { icon: 'bg-violet-500/10 text-violet-500', value: 'text-violet-700 dark:text-violet-300' },
 };
 
 function StatCard({
@@ -323,7 +304,7 @@ function StatCard({
 }) {
   const colors = accentClasses[accent];
   return (
-    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-white bg-white/85'}`}>
+    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className={`text-sm font-semibold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{label}</p>
@@ -352,7 +333,7 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm sm:p-6 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-white bg-white/85'}`}>
+    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm sm:p-6 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
       <div className="mb-5 flex items-start gap-3">
         <span className={`grid h-10 w-10 place-items-center rounded-xl ${darkMode ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-700'}`}>
           <Icon className="h-5 w-5" />
@@ -381,12 +362,12 @@ function InsightCard({
   darkMode: boolean;
 }) {
   return (
-    <article className={`bv-glass-soft bv-card flex items-center gap-4 rounded-3xl border p-5 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-white bg-white/85'}`}>
+    <article className={`bv-glass-soft bv-card flex items-center gap-4 rounded-3xl border p-5 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
       <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${darkMode ? 'bg-amber-400/10 text-amber-300' : 'bg-amber-100 text-amber-700'}`}>
         <Icon className="h-6 w-6" />
       </span>
       <div>
-        <p className={`text-xs font-bold uppercase tracking-wider ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{title}</p>
+        <p className={`text-sm font-semibold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{title}</p>
         <p className="mt-0.5 text-xl font-black tabular-nums">{value}</p>
         <p className={`text-xs ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{note}</p>
       </div>
@@ -395,22 +376,24 @@ function InsightCard({
 }
 
 function LoginState({ darkMode }: { darkMode: boolean }) {
+  const { t } = usePieceContext();
   return (
-    <div className={`rounded-3xl border p-10 text-center ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-white bg-white/85'}`}>
+    <div className={`rounded-3xl border p-10 text-center ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
       <BarChart3 className="mx-auto mb-4 h-12 w-12 text-emerald-500" />
-      <h2 className="text-2xl font-black">Accedi alle tue statistiche</h2>
-      <p className={`mx-auto mt-2 max-w-md ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>I dati sono privati e collegati al tuo profilo BoardVerse.</p>
-      <Link href="/login" className="mt-5 inline-flex rounded-full bg-emerald-600 px-6 py-3 font-bold text-white no-underline hover:bg-emerald-700">Accedi</Link>
+      <h2 className="text-2xl font-black">{t.statsLoginTitle}</h2>
+      <p className={`mx-auto mt-2 max-w-md ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.statsLoginBody}</p>
+      <Link href="/login" className="bv-button-primary mt-5 px-6">{t.signin}</Link>
     </div>
   );
 }
 
 function ErrorState({ message, darkMode }: { message: string; darkMode: boolean }) {
+  const { t } = usePieceContext();
   return (
     <div className={`rounded-3xl border p-10 text-center ${darkMode ? 'border-rose-400/20 bg-rose-400/5' : 'border-rose-100 bg-white/85'}`}>
       <RefreshCw className="mx-auto mb-4 h-10 w-10 text-rose-500" />
       <p className="font-semibold text-rose-500">{message}</p>
-      <button type="button" onClick={() => window.location.reload()} className="mt-5 rounded-full bg-emerald-600 px-5 py-2.5 font-bold text-white hover:bg-emerald-700">Riprova</button>
+      <button type="button" onClick={() => window.location.reload()} className="bv-button-primary mt-5">{t.retry}</button>
     </div>
   );
 }
@@ -420,12 +403,12 @@ function StatisticsSkeleton({ darkMode }: { darkMode: boolean }) {
     <div className="space-y-6" aria-label="Caricamento statistiche">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className={`h-36 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-white bg-white/80'}`} />
+          <div key={index} className={`h-36 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-[var(--bv-line)] bg-white'}`} />
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         {Array.from({ length: 2 }).map((_, index) => (
-          <div key={index} className={`h-96 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-white bg-white/80'}`} />
+          <div key={index} className={`h-96 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-[var(--bv-line)] bg-white'}`} />
         ))}
       </div>
     </div>

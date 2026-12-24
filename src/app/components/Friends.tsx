@@ -234,17 +234,9 @@ const FriendsPage = () => {
 
       <main className="bv-page-with-nav relative flex min-h-screen flex-col items-center overflow-y-auto pb-14 text-[var(--bv-text)]">
 
-        {/* Animated background elements */}
-        <div className="absolute inset-0">
-          <div className={`absolute top-1/4 left-1/4 w-80 h-80 ${darkMode ? 'bg-slate-700' : 'bg-green-200'} rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-pulse`}></div>
-          <div className={`absolute top-1/3 right-1/3 w-96 h-96 ${darkMode ? 'bg-slate-600' : 'bg-amber-200'} rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-pulse delay-700`}></div>
-          <div className={`absolute bottom-1/4 left-1/3 w-72 h-72 ${darkMode ? 'bg-slate-800' : 'bg-green-300'} rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-pulse delay-1000`}></div>
-          <div className={`absolute bottom-1/3 right-1/4 w-64 h-64 ${darkMode ? 'bg-slate-700' : 'bg-amber-100'} rounded-full mix-blend-multiply filter blur-xl opacity-60 animate-pulse delay-500`}></div>
-        </div>
-
         {/* Main content */}
         <div className="z-10 flex w-full max-w-5xl flex-col items-center px-4 py-10 sm:py-14">
-          <h1 className="mb-8 text-center text-4xl font-black tracking-[-0.05em] sm:text-6xl">
+          <h1 className="mb-8 bv-page-title text-center">
             {t.friends || "Friends"}
           </h1>
 
@@ -283,7 +275,7 @@ const FriendsPage = () => {
           </div>
 
           {/* Friends list or requests based on active tab */}
-          <div className={`bv-glass bv-liquid w-full max-w-4xl rounded-3xl border p-5 shadow-2xl sm:p-8 ${darkMode ? 'border-slate-700' : 'border-white/50'}`}>
+          <div className={`bv-glass w-full max-w-4xl rounded-3xl border p-5 shadow-2xl sm:p-8 ${darkMode ? 'border-slate-700' : 'border-white/50'}`}>
             {activeTab === 'friends' ? (
               <>
                 <h2 className="text-2xl font-semibold mb-6">
@@ -400,7 +392,7 @@ const FriendsPage = () => {
       {/* Add Friend Modal */}
       {showModal && (
         <div className="bv-modal-backdrop fixed inset-0 z-[150] flex items-center justify-center p-4">
-          <div className="bv-glass-strong bv-liquid bv-form relative mx-4 w-full max-w-md rounded-3xl p-6 text-[var(--bv-text)] shadow-2xl">
+          <div className="bv-glass-strong bv-form relative mx-4 w-full max-w-md rounded-3xl p-6 text-[var(--bv-text)] shadow-2xl">
             <button
               onClick={() => setShowModal(false)}
               className={`absolute top-4 right-4 p-1 rounded-full ${darkMode ? 'hover:bg-slate-700' : 'hover:bg-gray-100'}`}

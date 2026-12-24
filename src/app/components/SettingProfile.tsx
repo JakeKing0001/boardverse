@@ -312,13 +312,13 @@ export default function ProfileSettings() {
       <main className="bv-page-with-nav min-h-screen px-4 pb-16 text-[var(--bv-text)]">
         <div className="max-w-4xl mx-auto">
           {/* Header */}
-          <div className="bv-glass bv-liquid mb-6 rounded-3xl p-6 shadow-lg">
+          <div className="bv-glass mb-6 rounded-3xl p-6 shadow-lg">
             <h1 className="text-3xl font-bold">{t.profileSettings}</h1>
             <p className="mt-2">{t.manageProfilePreferences}</p>
           </div>
 
           {/* Settings Content */}
-          <div className="bv-glass bv-liquid bv-form overflow-hidden rounded-3xl shadow-lg">
+          <div className="bv-glass bv-form overflow-hidden rounded-3xl shadow-lg">
             {/* Tabs */}
             <div className="bv-tabs m-3">
               <button
@@ -769,7 +769,6 @@ export default function ProfileSettings() {
                       ) : (
                         <span className="relative">
                           {t.saveChanges}
-                          <span className="absolute bottom-0 left-0 w-full h-px bg-white transform origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"></span>
                         </span>
                       )}
                     </button>

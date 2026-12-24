@@ -38,12 +38,12 @@ function TimerCard({
     <div
       className={`pointer-events-auto min-w-[8.5rem] rounded-2xl border p-3 shadow-xl transition sm:min-w-[10rem] sm:p-4 ${
         isBlackCard
-          ? 'border-white/10 bg-slate-950/90 text-white'
-          : 'border-white/80 bg-white/80 text-slate-950'
-      } ${active ? 'ring-2 ring-emerald-400/75 shadow-emerald-500/15' : 'opacity-80'}`}
+          ? 'border-slate-700 bg-slate-950 text-white'
+          : 'border-slate-300 bg-white text-slate-950'
+      } ${active ? 'ring-2 ring-[var(--bv-accent)]' : 'opacity-80'}`}
     >
-      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em]">
-        <span className={`h-2 w-2 rounded-full ${active ? 'animate-pulse bg-emerald-400' : 'bg-slate-400'}`} />
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <span className={`h-2 w-2 rounded-full ${active ? 'bg-[var(--bv-accent)]' : 'bg-slate-400'}`} />
         {label}
       </div>
       <time className="mt-1.5 block font-mono text-xl font-black tabular-nums sm:text-2xl">

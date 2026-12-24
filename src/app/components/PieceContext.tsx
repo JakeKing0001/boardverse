@@ -149,6 +149,10 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
     }, [darkMode]);
 
     useEffect(() => {
+        document.documentElement.lang = language;
+    }, [language]);
+
+    useEffect(() => {
         const textSize = ['small', 'medium', 'large'].includes(userTextSize ?? '')
             ? userTextSize!
             : 'medium';
@@ -208,9 +212,8 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
                 setRequests_([]);
                 setFriends_([]);
                 setCompletedChallenges([]);
-                setLanguage('it');
-                setT(it);
-                setDarkMode(false);
+                setLanguage(normalizeLanguage(readGuestPreference('language')));
+                setDarkMode(readGuestPreference('theme') === 'dark');
                 setProfileReady(true);
                 return;
             }
@@ -450,6 +453,25 @@ function formatFriendsList(
             };
         })
         .filter((friend): friend is NonNullable<typeof friend> => Boolean(friend));
+}
+
+type GuestPreference = 'language' | 'theme';
+
+/** Preferenze di chi gioca senza account: restano nel browser. */
+export function saveGuestPreference(name: GuestPreference, value: string) {
+    try {
+        window.localStorage.setItem(`boardverse-guest-${name}`, value);
+    } catch {
+        // Senza localStorage la scelta vale solo per la pagina aperta.
+    }
+}
+
+function readGuestPreference(name: GuestPreference): string | null {
+    try {
+        return window.localStorage.getItem(`boardverse-guest-${name}`);
+    } catch {
+        return null;
+    }
 }
 
 function ApplicationBootstrap() {

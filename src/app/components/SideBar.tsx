@@ -30,7 +30,7 @@ export default function SideBar() {
                 onClick={() => setIsOpen(true)}
                 aria-expanded={isOpen}
                 aria-controls="game-sidebar"
-                className={`bv-glass-strong fixed left-3 top-3 z-50 grid h-11 w-11 place-items-center rounded-xl text-[var(--bv-text)] transition hover:-translate-y-0.5 sm:left-4 sm:top-4 ${
+                className={`bv-glass-strong fixed left-3 top-3 z-50 grid h-11 w-11 place-items-center rounded-xl text-[var(--bv-text)] sm:left-4 sm:top-4 ${
                     isOpen ? "pointer-events-none opacity-0" : "opacity-100"
                 }`}
             >
@@ -40,20 +40,19 @@ export default function SideBar() {
 
             <aside
                 id="game-sidebar"
-                className={`bv-glass-strong fixed inset-y-3 left-3 z-[70] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col rounded-[1.75rem] p-3 text-[var(--bv-text)] transition-transform duration-300 sm:inset-y-4 sm:left-4 ${
+                className={`bv-glass-strong fixed inset-y-3 left-3 z-[70] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col rounded-2xl p-3 text-[var(--bv-text)] transition-transform duration-300 sm:inset-y-4 sm:left-4 ${
                     isOpen ? "translate-x-0" : "-translate-x-[calc(100%+2rem)]"
                 }`}
                 aria-label="Navigazione partita"
             >
                 <div className="flex items-center justify-between px-2 py-2">
                     <div>
-                        <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-500">BoardVerse</p>
-                        <h2 className="mt-1 text-xl font-black">{t.gameTypes}</h2>
+                        <h2 className="text-xl font-bold">BoardVerse</h2>
                     </div>
                     <button
                         type="button"
                         onClick={() => setIsOpen(false)}
-                        className="grid h-10 w-10 place-items-center rounded-xl border border-black/5 bg-white/25 text-[var(--bv-muted)] hover:text-[var(--bv-text)] dark:border-white/10 dark:bg-white/5"
+                        className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--bv-line)] text-[var(--bv-muted)] hover:text-[var(--bv-text)]"
                         aria-label="Chiudi navigazione"
                     >
                         <X aria-hidden="true" className="h-5 w-5" />
@@ -70,7 +69,7 @@ export default function SideBar() {
                                         href={item.href}
                                         className="group flex items-center gap-3 rounded-xl px-3 py-3 font-bold text-[var(--bv-muted)] transition hover:bg-emerald-500/10 hover:text-[var(--bv-text)]"
                                     >
-                                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/25 text-emerald-600 transition group-hover:bg-emerald-500 group-hover:text-white dark:bg-white/5 dark:text-emerald-300">
+                                        <span className="grid h-9 w-9 place-items-center rounded-xl text-emerald-600 dark:text-emerald-300">
                                             <Icon aria-hidden="true" className="h-4 w-4" />
                                         </span>
                                         {item.name}
@@ -81,17 +80,17 @@ export default function SideBar() {
                     </ul>
                 </nav>
 
-                <div className="mt-4 border-t border-black/5 pt-3 dark:border-white/10">
+                <div className="mt-4 border-t border-[var(--bv-line)] pt-3">
                     <Link
                         href="/settingsProfile"
-                        className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold text-[var(--bv-muted)] transition hover:bg-violet-500/10 hover:text-[var(--bv-text)]"
+                        className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold text-[var(--bv-muted)] transition hover:bg-emerald-500/10 hover:text-[var(--bv-text)]"
                     >
-                        <Settings aria-hidden="true" className="h-5 w-5 text-violet-500" />
+                        <Settings aria-hidden="true" className="h-5 w-5 text-emerald-600 dark:text-emerald-300" />
                         {t.profileSettings}
                     </Link>
 
                     {user && (
-                        <div className="mt-2 flex items-center gap-3 rounded-2xl border border-black/5 bg-white/25 p-3 dark:border-white/10 dark:bg-white/5">
+                        <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bv-line)] p-3">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={user.avatar || "/default_avatar.png"}

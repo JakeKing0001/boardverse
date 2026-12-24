@@ -142,16 +142,9 @@ const LoginPage = () => {
       </div>
       <main className="bv-auth-page">
       <div className="relative flex flex-col items-center justify-center">
-        {/* Elementi di sfondo animati */}
-        <div className="absolute inset-0">
-        <div className={`absolute top-1/4 left-1/4 w-80 h-80 ${darkMode ? 'bg-slate-700' : 'bg-green-200'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse`}></div>
-        <div className={`absolute top-1/3 right-1/3 w-80 h-80 ${darkMode ? 'bg-slate-600' : 'bg-amber-200'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-700`}></div>
-        <div className={`absolute bottom-1/4 left-1/3 w-80 h-80 ${darkMode ? 'bg-slate-500' : 'bg-green-300'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-1000`}></div>
-        </div>
-
         {/* Container principale */}
-        <div className="bv-glass bv-liquid bv-auth-card z-10 text-[var(--bv-text)]">
-        <h1 className="text-4xl font-bold mb-6 tracking-tight text-center">
+        <div className="bv-glass bv-auth-card z-10 text-[var(--bv-text)]">
+        <h1 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
           {t.loginPageTitle}
         </h1>
 
@@ -267,7 +260,6 @@ const LoginPage = () => {
           ) : (
             <span className="relative">
             {t.login}
-            <span className="absolute bottom-0 left-0 w-full h-px bg-white transform origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"></span>
             </span>
           )}
           </button>
@@ -283,12 +275,6 @@ const LoginPage = () => {
         </div>
         </div>
 
-        {/* Anelli decorativi */}
-        <div className="absolute inset-0 -z-10">
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border ${darkMode ? 'border-slate-700/30' : 'border-green-200/30'} rounded-full animate-pulse`}></div>
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] border ${darkMode ? 'border-slate-600/30' : 'border-amber-200/30'} rounded-full animate-pulse delay-300`}></div>
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] border ${darkMode ? 'border-slate-500/30' : 'border-green-300/30'} rounded-full animate-pulse delay-500`}></div>
-        </div>
       </div>
       </main>
     </div>

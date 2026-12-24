@@ -61,21 +61,14 @@ const ForgotPasswordPage = () => {
       </div>
       <main className="bv-auth-page">
         <div className="relative flex flex-col items-center justify-center">
-          {/* Elementi di sfondo animati */}
-          <div className="absolute inset-0">
-            <div className="absolute top-1/4 left-1/4 w-80 h-80 bg-green-200 rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse"></div>
-            <div className="absolute top-1/3 right-1/3 w-80 h-80 bg-amber-200 rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-700"></div>
-            <div className="absolute bottom-1/4 left-1/3 w-80 h-80 bg-green-300 rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-1000"></div>
-          </div>
-
           {/* Container principale */}
-          <div className="bv-glass bv-liquid bv-auth-card z-10 text-[var(--bv-text)]">
+          <div className="bv-glass bv-auth-card z-10 text-[var(--bv-text)]">
             {!isSubmitted ? (
               <>
-                <h1 className="text-3xl font-bold text-green-800 mb-4 tracking-tight text-center">
+                <h1 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">
                   {t.forgotPasswordTitle || "Recupero Password"}
                 </h1>
-                <p className="text-green-700 mb-8 text-center">
+                <p className="mb-6 text-[var(--bv-muted)]">
                   {t.forgotPasswordDesc || "Inserisci il tuo indirizzo email per ricevere un link di recupero della password."}
                 </p>
                 
@@ -111,7 +104,6 @@ const ForgotPasswordPage = () => {
                     ) : (
                       <span className="relative">
                         {t.sendRecoveryLink || "Invia link di recupero"}
-                        <span className="absolute bottom-0 left-0 w-full h-px bg-white transform origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"></span>
                       </span>
                     )}
                   </button>
@@ -129,8 +121,8 @@ const ForgotPasswordPage = () => {
                     </svg>
                   </div>
                 </div>
-                <h2 className="text-2xl font-bold text-green-800 mb-4">{t.emailSentTitle || "Password reimpostata"}</h2>
-                <p className="text-green-700 mb-6">
+                <h2 className="mb-4 text-2xl font-bold">{t.emailSentTitle || "Password reimpostata"}</h2>
+                <p className="mb-6 text-[var(--bv-muted)]">
                   {t.emailSentDesc.replace('{email}', email)}
                 </p>
                 <Link href="/login">
@@ -143,19 +135,13 @@ const ForgotPasswordPage = () => {
             
             <div className="mt-6 text-center">
               <p className="text-sm text-green-700">
-                <Link href="/login" className="font-medium text-green-600 hover:text-green-700">
-                  ← Torna al login
+                <Link href="/login" className="font-semibold text-[var(--bv-primary)]">
+                  {t.backToLogin}
                 </Link>
               </p>
             </div>
           </div>
           
-          {/* Anelli decorativi */}
-          <div className="absolute inset-0 -z-10">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] border border-green-200/30 rounded-full animate-pulse"></div>
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] border border-amber-200/30 rounded-full animate-pulse delay-300"></div>
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] border border-green-300/30 rounded-full animate-pulse delay-500"></div>
-          </div>
         </div>
       </main>
     </div>

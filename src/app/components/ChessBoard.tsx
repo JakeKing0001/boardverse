@@ -34,6 +34,8 @@ import {
 } from '../../lib/chessState';
 import {
     applyUciMove,
+    chooseFallbackMove,
+    isLegalUciMove,
     normalizeStockfishDifficulty,
     stockfishDepthForDifficulty,
     STOCKFISH_LEVELS,
@@ -387,15 +389,10 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
         if (cpuMoveInProgress) return;
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const hasCheckMovesInUrl = urlParams.has('check_moves');
-
-        debugLog('checkMoves:', checkMoves, 'hasCheckMovesInUrl:', hasCheckMovesInUrl, 'mode:', mode, 'isInCheck:', isInCheck);
-
-        if (checkMoves === 0 && mode === 'challenge' && !isInCheck) {
+        if (mode === 'challenge' && checkMoves === 0 && !new Chess(fenState).isGameOver()) {
             setShowMovesDiv(true);
         }
-    }, [checkMoves, cpuMoveInProgress, mode, isInCheck]);
+    }, [checkMoves, cpuMoveInProgress, fenState, mode]);
 
     //-----------------------------------------------------------------------------
 
@@ -541,20 +538,34 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             setShouldRotate(false);
         }
 
-        if (mode === 'challenge' && cpuIndex < cpuMoves.length) {
-            const cpuMove = cpuMoves[cpuIndex];
-            const fromSquare = cpuMove.slice(0, 2);
-            const toSquare = cpuMove.slice(2, 4);
-            setCpuIndex((previous) => previous + 1);
-            setCpuMoveInProgress(true);
-            window.setTimeout(() => {
-                document.getElementById(fromSquare)?.click();
-                window.setTimeout(() => {
-                    document.getElementById(toSquare)?.click();
-                    setCpuMoveInProgress(false);
-                }, 350);
-            }, 350);
+        if (mode === 'challenge' && cpuIndex < cpuMoves.length && !chess.isGameOver()) {
+            replyInChallenge(newFen, cpuMoves[cpuIndex]);
         }
+    }
+
+    // La difesa gioca la mossa prevista dalla sfida. Se il giocatore ha scelto
+    // un'altra mossa legale quella risposta può non esistere più: in quel caso
+    // si usa una mossa legale qualsiasi, così la partita non resta bloccata.
+    function replyInChallenge(fen: string, scriptedMove: string) {
+        const reply = isLegalUciMove(fen, scriptedMove) ? scriptedMove : chooseFallbackMove(fen);
+        if (!reply) return;
+
+        setCpuIndex((previous) => previous + 1);
+        setCpuMoveInProgress(true);
+        window.setTimeout(() => {
+            const result = applyUciMove(fen, reply);
+            const castlingRights = result.fen.split(' ')[2] ?? '-';
+            setBoard(result.board);
+            setFenState(result.fen);
+            setIsWhite(result.turn === 'w');
+            setWhiteKingSide(castlingRights.includes('K'));
+            setWhiteQueenSide(castlingRights.includes('Q'));
+            setBlackKingSide(castlingRights.includes('k'));
+            setBlackQueenSide(castlingRights.includes('q'));
+            setLastMove(`${result.move.from}${result.move.to}`);
+            setIsInCheck(result.isCheck);
+            setCpuMoveInProgress(false);
+        }, 600);
     }
 
     //---------------------------------------------------------------------
@@ -564,6 +575,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             const currentTurn = new Chess(fenState).turn();
             if (cpuMoveInProgress || currentTurn === 'b') return;
         }
+        if (mode === 'challenge' && cpuMoveInProgress) return;
 
         debugLog({
             game_id: gameId,
@@ -880,14 +892,26 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         }
     };
 
+    const saveOnlineResult = async (
+        id: GameSummary['id'],
+        result: 'white' | 'black' | 'draw',
+        winnerId: number | null | undefined,
+    ) => {
+        const { error } = await supabase
+            .from('games')
+            .update({ status: 'complete', winner_id: winnerId, result })
+            .eq('id', id);
+        if (error) {
+            console.error('Unable to save the game result:', error);
+            toast.error(t.gameResultError);
+        }
+    };
+
     const handleCheckMateComplete = async () => {
         if (mode === 'online' && gameData?.id) {
             const resultValue = isDrawState ? 'draw' : (isWhite ? 'black' : 'white');
             const winnerId = isDrawState ? null : (isWhite ? gameData.guest_id : gameData.host_id);
-            await supabase
-                .from('games')
-                .update({ status: 'complete', winner_id: winnerId, result: resultValue })
-                .eq('id', gameData.id);
+            await saveOnlineResult(gameData.id, resultValue, winnerId);
         }
         setShowCheckMateDiv(false);
         setIsDrawState(false);
@@ -901,10 +925,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         if (mode === 'online' && gameData?.id && isGameOver) {
             const resultValue = isGameOver as 'white' | 'black';
             const winnerId = resultValue === 'white' ? gameData.host_id : gameData.guest_id;
-            await supabase
-                .from('games')
-                .update({ status: 'complete', winner_id: winnerId, result: resultValue })
-                .eq('id', gameData.id);
+            await saveOnlineResult(gameData.id, resultValue, winnerId);
         }
         setTimerDiv(false);
     };
@@ -942,10 +963,6 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             {isInCheck && <div aria-hidden="true" className="check-border-overlay" />}
             {boardView === '3d' && (
                 <div className="board-3d-top-hud" aria-label={t.boardView3DMode}>
-                    <span className="board-3d-mode-badge">
-                        <Box aria-hidden="true" className="h-4 w-4" />
-                        {t.boardView3DMode}
-                    </span>
                     {renderBoardViewSwitcher(true)}
                 </div>
             )}
@@ -969,26 +986,26 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <div className="flex flex-col items-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                                src={guestUser?.avatar || "/default-avatar.png"}
-                                alt="Nero"
+                                src={guestUser?.avatar || "/default_avatar.png"}
+                                alt=""
                                 className={`w-14 h-14 rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className="mt-1 font-semibold text-gray-700">Nero</span>
-                            <span className="text-xs text-white">{guestUser?.username || guestUser?.email || gameData?.guest_id}</span>
+                            <span className="mt-1 font-semibold">{t.black}</span>
+                            <span className="text-sm text-[var(--bv-muted)]">{guestUser?.username || guestUser?.email || gameData?.guest_id}</span>
                         </div>
 
-                        <span className="text-3xl font-bold text-white text-center">vs</span>
+                        <span className="text-xl font-bold text-[var(--bv-muted)] text-center">vs</span>
 
                         {/* Bianco */}
                         <div className="flex flex-col items-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                                src={hostUser?.avatar || "/default-avatar.png"}
-                                alt="Bianco"
+                                src={hostUser?.avatar || "/default_avatar.png"}
+                                alt=""
                                 className={`w-14 h-14 rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
-                            <span className="mt-1 font-semibold text-gray-700">Bianco</span>
-                            <span className="text-xs text-white">{hostUser?.username || hostUser?.email || gameData?.host_id}</span>
+                            <span className="mt-1 font-semibold">{t.white}</span>
+                            <span className="text-sm text-[var(--bv-muted)]">{hostUser?.username || hostUser?.email || gameData?.host_id}</span>
                         </div>
                     </div>
                 )}
@@ -1018,11 +1035,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <div
                             role="status"
                             aria-live="polite"
-                            className={`absolute left-1/2 ${boardView === '3d' ? 'top-24' : 'top-4'} z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold shadow-lg backdrop-blur-md ${
-                                darkMode
-                                    ? 'border-white/10 bg-slate-900/85 text-white'
-                                    : 'border-emerald-200 bg-white/90 text-emerald-800'
-                            }`}
+                            className={`absolute left-1/2 ${boardView === '3d' ? 'top-24' : 'top-4'} z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--bv-line)] bg-[var(--bv-surface)] px-4 py-2 text-base font-semibold text-[var(--bv-text)]`}
                         >
                             {cpuMoveInProgress ? (
                                 <>
@@ -1040,12 +1053,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
                     <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto md:items-start lg:-translate-x-32">
                         {mode === 'ai' && boardView === '2d' && (
-                            <div className={`flex items-center gap-2 self-center rounded-full border px-4 py-2 text-xs font-black shadow-lg backdrop-blur-md md:self-start ${
-                                darkMode
-                                    ? 'border-violet-400/20 bg-slate-900/75 text-violet-200'
-                                    : 'border-violet-200 bg-white/80 text-violet-800'
-                            }`}>
-                                <span className="h-2 w-2 rounded-full bg-violet-500" />
+                            <div className="self-center text-base font-semibold text-[var(--bv-muted)] md:self-start">
                                 {t.stockfishDifficulty}: {t[stockfishLevel.key]} · {stockfishDifficulty}/5
                             </div>
                         )}
@@ -1054,13 +1062,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         {/* Le due visuali condividono lo stesso stato di partita. */}
                         <div
                             aria-hidden={boardView !== '2d'}
-                            className={`board-frame relative w-full aspect-square rounded-[1.4rem] border-[clamp(8px,1.6vw,16px)] p-0 shadow-2xl ${boardView === '2d' ? '' : 'hidden'} ${
-                                darkMode
-                                    ? 'border-slate-800 bg-slate-950'
-                                    : 'border-[#5d3827] bg-[#3f2419]'
-                            }`}
+                            className={`board-frame relative w-full aspect-square rounded-xl border-[clamp(6px,1.2vw,12px)] p-0 border-[var(--bv-board-frame)] bg-[var(--bv-board-frame)] ${boardView === '2d' ? '' : 'hidden'}`}
                         >
-                            <div className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden rounded-[0.45rem]">
+                            <div className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden">
                                 {squares}
                             </div>
                         </div>

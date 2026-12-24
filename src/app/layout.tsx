@@ -8,6 +8,7 @@ const geist = localFont({
   src: "./fonts/GeistVF.woff",
   variable: "--font-geist-sans",
   display: "swap",
+  weight: "100 900",
 });
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
     default: "BoardVerse",
     template: "%s | BoardVerse",
   },
-  description: "Gioca, allenati e misura i tuoi progressi negli scacchi.",
+  description: "Scacchi in due sullo stesso schermo, online o contro Stockfish, con problemi di matto e scacchiera 3D.",
   icons: { icon: "/logo_scacchi.svg" },
   applicationName: "BoardVerse",
   category: "games",
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
     locale: "it_IT",
     siteName: "BoardVerse",
     title: "BoardVerse",
-    description: "Gioca, allenati e misura i tuoi progressi negli scacchi.",
+    description: "Scacchi in due sullo stesso schermo, online o contro Stockfish, con problemi di matto e scacchiera 3D.",
   },
 };
 
@@ -33,8 +34,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f7f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#06100f" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#17211d" },
   ],
 };
 

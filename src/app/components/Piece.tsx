@@ -1,4 +1,5 @@
 import React from 'react';
+import { pieceImageUrl } from '../../lib/pieceImages';
 import { usePieceContext } from './PieceContext';
 interface PieceProps {
     type: string;
@@ -55,7 +56,7 @@ export default function Piece({ type }: PieceProps) {
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-            src={`https://www.chess.com/chess-themes/pieces/neo/150/${isWhitePiece}${pieceSymbol}.png`}
+            src={pieceImageUrl(type)}
             alt='piece'
             className={`w-4/5 h-4/5 object-contain user-select-none z-10 transition-transform duration-300 
             ${isActive ? 'transition-all' : 'transition-all'}`}

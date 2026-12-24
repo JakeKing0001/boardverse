@@ -169,3 +169,18 @@ begin
     target_game_id,
     target_from_sq,
     target_to_sq,
+    current_profile_id,
+    now(),
+    target_promotion,
+    move_count + 1
+  )
+  returning * into inserted_move;
+
+  return next inserted_move;
+end;
+$$;
+
+revoke all on function public.submit_game_move(uuid, text, text, text)
+  from public, anon;
+grant execute on function public.submit_game_move(uuid, text, text, text)
+  to authenticated;

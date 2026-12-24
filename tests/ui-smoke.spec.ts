@@ -1,4 +1,29 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function openChallenge(page: Page, fen: string, cpuMoves: string[]) {
+  await page.route('**/api/challenge', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 900,
+      fen,
+      number_moves: cpuMoves.length + 1,
+      cpu_moves: cpuMoves,
+      created_at: '2026-12-24T00:00:00.000Z',
+      title: 'Sfida di prova',
+      description: 'Il Bianco dà matto.',
+      difficulty: 'intermediate',
+      theme: 'Prova',
+      rating: 1200,
+      hint: null,
+      sort_order: 1,
+    }]),
+  }));
+  await page.goto('/challenge');
+  await page.getByRole('link', { name: /1\. Sfida di prova/ }).click();
+  await page.waitForURL('**/chessboard?**');
+  await expect(page.locator('#g1 img, #c1 img').first()).toBeVisible();
+}
 
 test('la scelta modalità non dipende da HDR esterni', async ({ page }) => {
   const hdrRequests: string[] = [];
@@ -33,7 +58,7 @@ test('la scelta modalità non dipende da HDR esterni', async ({ page }) => {
 
   await page.goto('/gameMode');
 
-  await expect(page.getByRole('heading', { name: 'Seleziona la Modalità' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seleziona la modalità' })).toBeVisible();
   await expect(page.locator('canvas')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Multigiocatore' })).toHaveAttribute(
     'href',
@@ -54,15 +79,35 @@ test('la scelta modalità non dipende da HDR esterni', async ({ page }) => {
   expect(criticalConsoleErrors).toEqual([]);
 });
 
-test('la homepage presenta chiaramente la nuova esperienza 3D', async ({ page }) => {
+test('la homepage permette di giocare subito un matto in 1', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('link', { name: /Scacchiera immersiva a schermo intero/ })).toHaveAttribute(
-    'href',
-    '/gameMode',
-  );
-  await expect(page.getByText('2D/3D', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Entra nella partita' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Scacchi in\sdue, online o contro Stockfish/);
+  await expect(page.getByRole('link', { name: 'Inizia a giocare' })).toHaveAttribute('href', '/gameMode');
+  await expect(page.getByRole('heading', { name: 'Scacchiera 2D e 3D' })).toBeVisible();
+
+  const puzzle = page.getByRole('region', { name: 'Matto in 1, muove il Bianco' });
+  await puzzle.locator('[data-square="f6"]').click();
+  await puzzle.locator('[data-square="f7"]').click();
+  await expect(puzzle.getByRole('status')).toContainText('non dà matto');
+
+  await expect(puzzle.locator('[data-square="f6"] img')).toHaveCount(1);
+  await puzzle.locator('[data-square="f6"]').click();
+  await puzzle.locator('[data-square="h8"]').click();
+  await expect(puzzle.getByRole('status')).toContainText('scacco matto');
+});
+
+test('lingua e tema scelti senza account restano dopo il ricaricamento', async ({ page }) => {
+  await page.goto('/gameMode');
+  await page.evaluate(() => {
+    localStorage.setItem('boardverse-guest-language', 'en');
+    localStorage.setItem('boardverse-guest-theme', 'dark');
+  });
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Choose a game mode', level: 1 })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveClass(/dark/);
 });
 
 test('muovere un pedone mantiene il DOM sincronizzato con React', async ({ page }) => {
@@ -141,7 +186,7 @@ test('la visuale passa da 2D a 3D durante la partita senza perdere la posizione'
 test('ChooseTime conserva la modalità e avvia anche un tempo personalizzato', async ({ page }) => {
   await page.goto('/chooseTime?mode=ai');
 
-  await expect(page.getByRole('heading', { name: 'Scegli il Tempo', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Scegli il tempo', level: 1 })).toBeVisible();
   await expect(page.getByText('IA', { exact: true })).toBeVisible();
   await expect(page.getByText('Consigliato', { exact: true })).toBeVisible();
   const difficultySlider = page.getByLabel('Difficoltà di Stockfish');
@@ -154,8 +199,8 @@ test('ChooseTime conserva la modalità e avvia anche un tempo personalizzato', a
     '/chessboard?mode=ai&time=600&difficulty=5',
   );
 
-  await page.getByRole('button', { name: 'Tempo Personalizzato' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Tempo Personalizzato' });
+  await page.getByRole('button', { name: 'Tempo personalizzato' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tempo personalizzato' });
   await expect(dialog).toBeVisible();
 
   const startButton = dialog.getByRole('button', { name: 'Inizia la partita' });
@@ -264,13 +309,13 @@ test('il catalogo challenge carica filtri e puzzle', async ({ page }, testInfo) 
   await page.goto('/challenge');
   expect((await catalogResponse).ok()).toBeTruthy();
 
-  await expect(page.getByText('Allenamento tattico')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Avanzate' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sfide', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Avanzata' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'La torre intrappolata' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('progressbar', { name: 'Progresso challenge' })).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.getByRole('progressbar', { name: 'Sfide completate' })).toHaveAttribute('aria-valuenow', '0');
 
-  await page.getByRole('button', { name: 'Esperte' }).click();
-  await expect(page.getByRole('button', { name: 'Esperte' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Esperta' }).click();
+  await expect(page.getByRole('button', { name: 'Esperta' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Il colpo silenzioso' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'La torre intrappolata' })).toBeHidden();
   await page.screenshot({
@@ -279,16 +324,59 @@ test('il catalogo challenge carica filtri e puzzle', async ({ page }, testInfo) 
   });
 });
 
+const multiMoveChallenges = [
+  {
+    name: 'matto in 2',
+    fen: '2kr3r/pp1n1ppp/2p5/8/5B2/5Q2/PPP1BPPP/2KR3R w - - 0 1',
+    cpuMoves: ['b7c6'],
+    moves: [['f3', 'c6'], ['e2', 'a6']],
+    replies: ['c6'],
+  },
+  {
+    name: 'matto in 3',
+    fen: '5rk1/5Npp/8/8/2Q5/8/5PPP/6K1 w - - 0 1',
+    cpuMoves: ['g8h8', 'f8g8'],
+    moves: [['f7', 'h6'], ['c4', 'g8'], ['h6', 'f7']],
+    replies: ['h8', 'g8'],
+  },
+];
+
+for (const challenge of multiMoveChallenges) {
+  test(`una sfida di ${challenge.name} si completa con le risposte del Nero`, async ({ page }) => {
+    await openChallenge(page, challenge.fen, challenge.cpuMoves);
+
+    for (const [index, [from, to]] of challenge.moves.entries()) {
+      await page.locator(`#${from}`).click();
+      await page.locator(`#${to}`).click();
+      const reply = challenge.replies[index];
+      if (reply) {
+        await expect(page.locator(`#${reply} img`)).toHaveAttribute('src', /\/b[a-z]\.png$/);
+      }
+    }
+
+    await expect(page.getByRole('dialog', { name: 'Scacco matto' })).toBeVisible();
+  });
+}
+
+test('una sfida sbagliata finisce con un messaggio invece di bloccarsi', async ({ page }) => {
+  // Donna in c8 dà scacco ma non matto: il re esce da h7.
+  await openChallenge(page, '6k1/5pp1/7p/8/2Q5/8/5PPP/6K1 w - - 0 1', []);
+  await page.locator('#c4').click();
+  await page.locator('#c8').click();
+
+  await expect(page.getByRole('dialog', { name: 'Sfida non riuscita' })).toBeVisible();
+});
+
 test('le statistiche proteggono i dati quando non si è autenticati', async ({ page }, testInfo) => {
   await page.goto('/statistics');
 
-  await expect(page.getByText('Dati aggiornati dalle tue partite')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Statistiche', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Accedi alle tue statistiche' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Accedi' })).toHaveAttribute('href', '/login');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Accedi' })).toHaveAttribute('href', '/login');
   if (testInfo.project.name === 'mobile') {
     await page.getByRole('button', { name: 'Apri menu principale' }).click();
   }
-  await expect(page.getByRole('link', { name: 'Tipi di Gioco' })).toHaveAttribute('href', '/gameMode');
+  await expect(page.getByRole('link', { name: 'Modalità di gioco' })).toHaveAttribute('href', '/gameMode');
   await expect(page.getByText('Classifica')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Apri chat amici' })).toHaveCount(0);
 });
@@ -298,10 +386,15 @@ test('la pagina Chi siamo è localizzata e non contiene collegamenti interrotti'
 
   await expect(page).toHaveTitle('Chi siamo | BoardVerse');
   await expect(page.getByRole('heading', { name: 'Chi siamo', level: 1 })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'La nostra storia' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('link', { name: 'Esplora le risorse' })).toHaveAttribute('href', '/challenge');
+  await expect(page.getByRole('heading', { name: 'Davide Pesino' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Crea un account' })).toHaveAttribute('href', '/register');
   await expect(page.locator('a[href="/careers"], a[href="/learn"]')).toHaveCount(0);
+});
 
-  await page.getByRole('tab', { name: 'Il nostro team' }).click();
-  await expect(page.getByRole('button', { name: 'Posizioni in arrivo' })).toBeDisabled();
+test('un link di recupero scaduto propone di richiederne uno nuovo', async ({ page }) => {
+  await page.goto('/reset-password#error=access_denied&error_code=otp_expired');
+
+  await expect(page.getByRole('heading', { name: 'Scegli una nuova password' })).toBeVisible();
+  await expect(page.getByText('Il link di recupero è scaduto')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Invia link di recupero' })).toHaveAttribute('href', '/forgot-password');
 });

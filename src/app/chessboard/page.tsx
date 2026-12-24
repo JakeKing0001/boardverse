@@ -2,7 +2,9 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import App from "../components/App";
+import { usePieceContext } from "../components/PieceContext";
 import { supabase } from "../../../lib/supabase";
 import type { GameSummary } from "../../types/domain";
 
@@ -20,6 +22,7 @@ import type { GameSummary } from "../../types/domain";
  * @returns {JSX.Element} The rendered chessboard page content, including loading and waiting states.
  */
 function ChessboardPageContent() {
+  const { t } = usePieceContext();
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") || "defaultMode";
   const gameId = searchParams.get("gameId") || "";
@@ -35,7 +38,7 @@ function ChessboardPageContent() {
       const fetchGame = async () => {
         const { data, error } = await supabase.from("games").select("*").eq("id", gameId).single();
         if (error || !data) {
-          setLoadError("Partita non trovata o non accessibile.");
+          setLoadError("gameNotFound");
           return;
         }
         setGame(data as GameSummary);
@@ -84,10 +87,10 @@ function ChessboardPageContent() {
 
   if (mode === "online" && loadError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-center text-white">
-        <div className="max-w-md rounded-3xl border border-red-400/20 bg-slate-900 p-8 shadow-2xl">
-          <h2 className="text-2xl font-bold">Impossibile aprire la partita</h2>
-          <p className="mt-3 text-slate-300">{loadError}</p>
+      <div className="flex min-h-screen items-center justify-center bv-page p-6 text-center">
+        <div className="max-w-md bv-glass rounded-2xl p-8">
+          <h2 className="text-2xl font-bold">{t[loadError]}</h2>
+          <Link href="/online" className="bv-button-primary mt-6">{t.onlineMode}</Link>
         </div>
       </div>
     );
@@ -95,22 +98,22 @@ function ChessboardPageContent() {
 
   if (mode === "online" && game && !game.guest_id) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-8 text-center shadow-2xl">
-          <div className="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-4 border-emerald-400/30 border-t-emerald-400" />
-          <h2 className="text-2xl font-bold">In attesa di un avversario</h2>
-          <p className="mt-2 text-slate-300">La scacchiera si aprirà automaticamente appena entra il secondo giocatore.</p>
+      <div className="flex min-h-screen items-center justify-center bv-page p-6">
+        <div className="w-full max-w-md bv-glass rounded-2xl p-8 text-center">
+          <div className="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-4 border-[var(--bv-line)] border-t-[var(--bv-primary)]" />
+          <h2 className="text-2xl font-bold">{t.waitingOpponent}</h2>
+          <p className="mt-2 text-[var(--bv-muted)]">{t.waitingOpponentNote}</p>
           {game.is_private && game.join_code && (
-            <div className="mt-6 rounded-2xl bg-slate-800 p-4 text-left">
-              <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Codice invito</span>
+            <div className="mt-6 rounded-xl border border-[var(--bv-line)] p-4 text-left">
+              <span className="text-sm font-semibold text-[var(--bv-muted)]">{t.inviteCode}</span>
               <div className="mt-2 flex items-center gap-3">
                 <code className="min-w-0 flex-1 break-all text-sm">{game.join_code}</code>
                 <button
                   type="button"
                   onClick={() => navigator.clipboard.writeText(game.join_code!)}
-                  className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-900"
+                  className="bv-button-ghost"
                 >
-                  Copia
+                  {t.copy}
                 </button>
               </div>
             </div>
@@ -123,8 +126,7 @@ function ChessboardPageContent() {
   if (mode === "online" && !game) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
-        <h2 className="text-2xl font-bold mb-4">Caricamento partita...</h2>
-        <p>Attendi che entrambi i giocatori siano pronti.</p>
+        <h2 className="text-2xl font-bold">{t.loading}</h2>
       </div>
     );
   }

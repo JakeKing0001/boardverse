@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "BoardVerse",
     short_name: "BoardVerse",
-    description: "Partite, challenge e progressi per chi ama gli scacchi.",
+    description: "Scacchi in due, online o contro Stockfish.",
     start_url: "/",
     display: "standalone",
-    background_color: "#020617",
-    theme_color: "#166534",
+    background_color: "#eef1ec",
+    theme_color: "#0b5d44",
     icons: [
       {
         src: "/logo_scacchi.svg",

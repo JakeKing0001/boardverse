@@ -167,16 +167,9 @@ const RegisterPage = () => {
       </div>
       <main className="bv-auth-page">
         <div className="relative flex flex-col items-center justify-center w-full px-4 md:px-0">
-          {/* Elementi di sfondo animati */}
-          <div className="absolute inset-0">
-            <div className={`absolute top-1/4 left-1/4 w-40 md:w-80 h-40 md:h-80 ${darkMode ? 'bg-slate-700' : 'bg-green-200'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse`}></div>
-            <div className={`absolute top-1/3 right-1/3 w-40 md:w-80 h-40 md:h-80 ${darkMode ? 'bg-slate-600' : 'bg-amber-200'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-700`}></div>
-            <div className={`absolute bottom-1/4 left-1/3 w-40 md:w-80 h-40 md:h-80 ${darkMode ? 'bg-slate-500' : 'bg-green-300'} rounded-full mix-blend-multiply filter blur-lg opacity-60 animate-pulse delay-1000`}></div>
-          </div>
-
           {/* Container principale */}
-          <div className="bv-glass bv-liquid bv-auth-card bv-auth-card-wide z-10 text-[var(--bv-text)]">
-            <h1 className={`text-2xl md:text-3xl font-bold ${darkMode ? 'text-white' : 'text-green-800'} mb-6 tracking-tight text-center`}>
+          <div className="bv-glass bv-auth-card bv-auth-card-wide z-10 text-[var(--bv-text)]">
+            <h1 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
               {t.joinBoardverse}
             </h1>
 
@@ -311,7 +304,7 @@ const RegisterPage = () => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className={`group relative w-full flex justify-center py-3 px-4 border border-transparent text-lg font-medium rounded-full text-white ${darkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700'} focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1 active:translate-y-0`}
+                  className="bv-button-primary w-full text-lg"
                 >
                   {isLoading ? (
                     <span className="flex items-center">
@@ -324,7 +317,6 @@ const RegisterPage = () => {
                   ) : (
                     <span className="relative">
                       {t.register}
-                      <span className="absolute bottom-0 left-0 w-full h-px bg-white transform origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"></span>
                     </span>
                   )}
                 </button>
@@ -341,12 +333,6 @@ const RegisterPage = () => {
             </div>
           </div>
 
-          {/* Anelli decorativi */}
-          <div className="absolute inset-0 -z-10">
-            <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] md:w-[500px] h-[300px] md:h-[500px] border ${darkMode ? 'border-slate-700/30' : 'border-green-200/30'} rounded-full animate-pulse`}></div>
-            <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[250px] md:w-[400px] h-[250px] md:h-[400px] border ${darkMode ? 'border-slate-600/30' : 'border-amber-200/30'} rounded-full animate-pulse delay-300`}></div>
-            <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[200px] md:w-[300px] h-[200px] md:h-[300px] border ${darkMode ? 'border-slate-500/30' : 'border-green-300/30'} rounded-full animate-pulse delay-500`}></div>
-          </div>
         </div>
       </main>
     </div>

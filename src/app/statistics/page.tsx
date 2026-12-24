@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Statistiche',
-  description: 'Analizza partite, risultati, attività e progressi su BoardVerse.',
+  description: 'Partite online concluse, vittorie e sfide risolte.',
 };
 
 export default function Page() {

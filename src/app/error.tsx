@@ -15,14 +15,9 @@ export default function GlobalError({
 
   return (
     <main className="bv-page flex min-h-screen items-center justify-center p-6 text-[var(--bv-text)]">
-      <div className="bv-glass bv-liquid w-full max-w-md rounded-3xl border border-red-400/20 p-8 text-center shadow-2xl">
-        <p className="text-xs font-black uppercase tracking-[0.2em] text-red-300">
-          Errore imprevisto
-        </p>
-        <h1 className="mt-3 text-3xl font-black">Qualcosa non ha funzionato</h1>
-        <p className="mt-3 text-slate-300">
-          Riprova: i tuoi dati non sono stati cancellati.
-        </p>
+      <div className="w-full max-w-md text-center">
+        <h1 className="bv-page-title">La pagina si è bloccata</h1>
+        <p className="bv-lead mx-auto mt-3">Prova a ricaricarla.</p>
         <button
           type="button"
           onClick={reset}

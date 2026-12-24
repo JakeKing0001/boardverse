@@ -1,66 +1,46 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
-import { useRouter } from 'next/navigation';
 
-/**
- * Renders the user's profile page, displaying personal information, avatar, bio and preferences.
- * Includes tab navigation for viewing additional information and user settings.
- * Handles loading state and adapts styling based on dark mode.
- *
- * @component
- * @returns {JSX.Element} The rendered profile page component.
- *
- * @remarks
- * - Uses context to access user data, translation strings, and dark mode preference.
- * - Displays a loading spinner while user data is being loaded.
- * - Allows navigation between "Informazioni" and "Preferenze" tabs.
- * - Provides mock data for user preferences.
- */
+const LANGUAGE_NAMES: Record<string, string> = {
+  it: 'Italiano',
+  en: 'English',
+  es: 'Español',
+  fr: 'Français',
+  de: 'Deutsch',
+};
+
+/** Profilo dell'utente connesso. Mostra solo dati salvati nel suo account. */
 export default function ProfilePage() {
+  const { user, t, darkMode, language } = usePieceContext();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('info');
-
-  const router = useRouter();
-
-  const { user, setUser, t, darkMode} = usePieceContext();
-
-  useEffect(() => {
-    const loadUser = () => {
-      setIsLoading(true);
-      const userData = user;
-      setUser(userData);
-      setIsLoading(false);
-    };
-    
-    loadUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Preferenze utente (mock data semplice)
-  const preferences = {
-    tema: darkMode ? 'Scuro' : 'Chiaro',
-    lingua: 'Italiano',
-    notifiche: true,
-    suoni: true,
-    membro_da: 'Gennaio 2024'
-  };
-
-  if (isLoading) {
+  if (!user) {
     return (
-      <>
+      <div className="bv-page">
         <div className="bv-nav-slot">
           <NavBar current={-1} />
         </div>
-        <div className="bv-page flex min-h-screen items-center justify-center pb-16 pt-24">
-          <div className={`animate-spin h-12 w-12 border-4 ${darkMode ? 'border-slate-500' : 'border-green-500'} rounded-full border-t-transparent`}></div>
-        </div>
-      </>
+        <main className="bv-page-with-nav">
+          <div className="bv-shell max-w-3xl py-10 sm:py-14">
+            <h1 className="bv-page-title">{t.profile}</h1>
+            <p className="bv-lead mt-3">{t.profileLoginNote}</p>
+            <Link href="/login" className="bv-button-primary mt-6 px-6">{t.signin}</Link>
+          </div>
+        </main>
+      </div>
     );
   }
+
+  const enabled = (value?: boolean) => (value ? t.enabled : t.disabled);
+  const details = [
+    { label: t.location, value: user.location || t.notSpecified },
+    { label: t.language, value: LANGUAGE_NAMES[language] ?? language },
+    { label: t.theme, value: darkMode ? t.dark : t.light },
+    { label: t.emailNotifications, value: enabled(user.notifications_email) },
+    { label: t.appNotifications, value: enabled(user.notifications_app) },
+  ];
 
   return (
     <div className="bv-page">
@@ -68,143 +48,43 @@ export default function ProfilePage() {
         <NavBar current={-1} />
       </div>
 
-      <main className="bv-page-with-nav min-h-screen px-4 pb-16 text-[var(--bv-text)]">
-        <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="bv-glass bv-liquid mb-6 rounded-3xl p-6 shadow-lg">
-            <h1 className={`text-3xl font-bold ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.profile}</h1>
-            <p className="mt-2">{t.profileDescription}</p>
-          </div>
-
-          {/* Profilo Content */}
-          <div className="bv-glass bv-liquid mb-6 overflow-hidden rounded-3xl p-6 shadow-lg">
-            {/* Sezione principale del profilo */}
-            <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-              {/* Avatar e informazioni base */}
-              <div className="flex flex-col items-center">
-                <div className="w-40 h-40 rounded-full overflow-hidden border-4 border-white shadow-lg">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={user?.avatar || '/default_avatar.png'}
-                    alt="Immagine profilo"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-
-                <h2 className={`mt-4 text-2xl font-bold ${darkMode ? 'text-white' : 'text-green-800'}`}>{user?.username || 'Username'}</h2>
-                <p className="text-lg opacity-80">{user?.full_name || 'Nome Completo'}</p>
-
-                <div className="flex items-center mt-2 opacity-75">
-                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                  </svg>
-                  <span>{user?.location || 'Non specificato'}</span>
-                </div>
-
-                <div className="mt-6 flex flex-col sm:flex-row gap-2">
-                  <button className="bv-button-primary px-6 text-sm"
-                    onClick={() => router.push('/friends')}>
-                    {t.addFriend || 'Aggiungi Amico'}
-                  </button>
-                  <button className="bv-button-ghost px-6 text-sm">
-                    Messaggio
-                  </button>
-                </div>
-              </div>
-
-              {/* Bio section */}
-              <div className="flex-1 text-center md:text-left">
-                <div className="bv-glass-soft mb-4 rounded-2xl p-6">
-                  <h3 className={`text-xl font-semibold mb-3 ${darkMode ? 'text-white' : 'text-green-800'} flex items-center`}>
-                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-                    </svg>
-                    Chi sono
-                  </h3>
-                  <p className="opacity-90 leading-relaxed">
-                    {user?.bio || 'Non specificato'}
-                  </p>
-                </div>
-              </div>
+      <main className="bv-page-with-nav">
+        <div className="bv-shell max-w-3xl py-10 sm:py-14">
+          <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={user.avatar || '/default_avatar.png'}
+              alt=""
+              className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover"
+            />
+            <div className="min-w-0">
+              <h1 className="bv-page-title break-words">{user.username}</h1>
+              {user.full_name && <p className="mt-1 text-lg text-[var(--bv-muted)]">{user.full_name}</p>}
             </div>
+          </header>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/settingsProfile" className="bv-button-primary">{t.profileSettings}</Link>
+            <Link href="/statistics" className="bv-button-ghost">{t.statistics}</Link>
+            <Link href="/friends" className="bv-button-ghost">{t.friends}</Link>
           </div>
 
-          {/* Tabs per informazioni aggiuntive */}
-          <div className="bv-glass bv-liquid overflow-hidden rounded-3xl shadow-lg">
-            {/* Tab Navigation */}
-            <div className="bv-tabs m-3">
-              <button
-                onClick={() => setActiveTab('info')}
-                className={`flex-1 py-4 px-6 text-center font-medium transition-colors ${
-                  activeTab === 'info'
-                    ? (darkMode ? 'bg-slate-600 text-white' : 'bg-white/50 text-green-800')
-                    : 'opacity-70 hover:opacity-100'
-                }`}
+          <section className="mt-10" aria-labelledby="profile-bio">
+            <h2 id="profile-bio" className="text-xl font-bold">{t.bio}</h2>
+            <p className="mt-2 whitespace-pre-line text-base leading-7">{user.bio || t.notSpecified}</p>
+          </section>
+
+          <dl className="bv-row-list mt-8">
+            {details.map((detail, index) => (
+              <div
+                key={detail.label}
+                className={`flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-3.5 ${index > 0 ? 'border-t border-[var(--bv-line)]' : ''}`}
               >
-                📋 Informazioni
-              </button>
-              <button
-                onClick={() => setActiveTab('settings')}
-                className={`flex-1 py-4 px-6 text-center font-medium transition-colors ${
-                  activeTab === 'settings'
-                    ? (darkMode ? 'bg-slate-600 text-white' : 'bg-white/50 text-green-800')
-                    : 'opacity-70 hover:opacity-100'
-                }`}
-              >
-                ⚙️ Preferenze
-              </button>
-            </div>
-
-            {/* Tab Content */}
-            <div className="p-6">
-              {activeTab === 'info' && (
-                <div className="space-y-4">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                      <h4 className="font-semibold mb-2 flex items-center">
-                        📅 Membro da
-                      </h4>
-                      <p className="opacity-80">{preferences.membro_da}</p>
-                    </div>
-                    <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                      <h4 className="font-semibold mb-2 flex items-center">
-                        🌍 Lingua preferita
-                      </h4>
-                      <p className="opacity-80">{preferences.lingua}</p>
-                    </div>
-                  </div>
-                  
-                  <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                    <h4 className="font-semibold mb-3">📝 Stato</h4>
-                    <p className="opacity-80">
-                      🟢 Online - Pronto per nuove sfide!
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'settings' && (
-                <div className="space-y-4">
-                  <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                    <h4 className="font-semibold mb-3">🎨 Tema</h4>
-                    <p className="opacity-80">{preferences.tema}</p>
-                  </div>
-                  
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                      <h4 className="font-semibold mb-2">🔔 Notifiche</h4>
-                      <p className="opacity-80">{preferences.notifiche ? 'Abilitate' : 'Disabilitate'}</p>
-                    </div>
-                    <div className={`${darkMode ? 'bg-slate-600' : 'bg-white/50'} p-4 rounded-lg`}>
-                      <h4 className="font-semibold mb-2">🔊 Suoni</h4>
-                      <p className="opacity-80">{preferences.suoni ? 'Abilitati' : 'Disabilitati'}</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+                <dt className="text-base text-[var(--bv-muted)]">{detail.label}</dt>
+                <dd className="text-base font-semibold">{detail.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </main>
     </div>

@@ -403,7 +403,7 @@ export default function FriendsChatModal({
       />
       <div
         className={clsx(
-          'bv-glass-strong bv-liquid fixed inset-x-3 top-20 z-[140] flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-[1.75rem] text-[var(--bv-text)] shadow-2xl sm:left-auto sm:right-4 sm:w-96',
+          'bv-glass-strong fixed inset-x-3 top-20 z-[140] flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl text-[var(--bv-text)] shadow-2xl sm:left-auto sm:right-4 sm:w-96',
           darkMode ? 'border-white/10' : 'border-white/80'
         )}
         role="dialog"
@@ -541,7 +541,7 @@ export default function FriendsChatModal({
                   className={clsx(
                     'p-3 rounded-lg',
                     message.sender === 'me'
-                      ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-br-none'
+                      ? 'bg-emerald-700 text-white rounded-br-none'
                       : darkMode
                         ? 'bg-slate-700 text-white rounded-bl-none'
                         : 'bg-white text-gray-800 rounded-bl-none'
