@@ -11,20 +11,11 @@ import {
   type Verdict,
 } from '../../lib/analysis';
 import type { ReplayableMove } from '../../lib/chessState';
+import { askStockfish } from '../../lib/engine';
 import { formatText, localizeSan } from '../../lib/formatText';
-import { fetchStockfishData } from '../stockFishUtils';
 import { usePieceContext } from './PieceContext';
 
-const ANALYSIS_DEPTH = 12;
-// Il motore è un servizio esterno: accetta 5 richieste ogni 10 secondi.
-const REQUEST_INTERVAL_MS = 2_500;
-const CACHED_RESPONSE_MS = 150;
-const ATTEMPTS = 3;
-const FAILURES_BEFORE_STOPPING = 2;
-
-const pause = (milliseconds: number) => new Promise((resolve) => {
-  setTimeout(resolve, milliseconds);
-});
+const ANALYSIS_DEPTH = 14;
 
 const VERDICT_COLORS: Record<Verdict, string> = {
   blunder: 'text-[var(--bv-danger)]',
@@ -44,7 +35,7 @@ interface GameAnalysisProps {
 export default function GameAnalysis({ initialFen, moves, reviewed, onReview }: GameAnalysisProps) {
   const { t, language } = usePieceContext();
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
-  const [evaluations, setEvaluations] = useState<(Evaluation | null)[]>([]);
+  const [evaluations, setEvaluations] = useState<Evaluation[]>([]);
   const [progress, setProgress] = useState(0);
   const controllerRef = useRef<AbortController | null>(null);
   const total = moves.length + 1;
@@ -54,41 +45,25 @@ export default function GameAnalysis({ initialFen, moves, reviewed, onReview }: 
   const start = async () => {
     const controller = new AbortController();
     controllerRef.current = controller;
-    const positions = getPositions(initialFen, moves);
-    const results: (Evaluation | null)[] = positions.map(evaluateFinished);
-    let failures = 0;
+    const results: Evaluation[] = [];
     setProgress(0);
     setStatus('running');
 
-    for (const [index, position] of positions.entries()) {
-      for (let attempt = 0; !results[index] && attempt < ATTEMPTS; attempt += 1) {
-        const startedAt = Date.now();
-        let delay = 1_000;
-        try {
-          const data = await fetchStockfishData(position, ANALYSIS_DEPTH, controller.signal);
-          if (data.source === 'stockfish') {
-            results[index] = { pawns: data.evaluation, mate: data.mate, best: data.move };
-            const elapsed = Date.now() - startedAt;
-            delay = elapsed < CACHED_RESPONSE_MS ? 0 : REQUEST_INTERVAL_MS - elapsed;
-          } else if (data.retryAfter) {
-            // La mossa di riserva arriva senza valutazione: qui non serve.
-            delay = data.retryAfter * 1_000;
-          }
-        } catch (error) {
-          if (!controller.signal.aborted) console.warn('Posizione non valutata:', error);
-        }
-        if (delay > 0) await pause(delay);
+    try {
+      for (const position of getPositions(initialFen, moves)) {
+        results.push(
+          evaluateFinished(position) ?? await askStockfish(position, ANALYSIS_DEPTH, controller.signal),
+        );
         if (controller.signal.aborted) return;
+        setProgress(results.length);
       }
-      failures = results[index] ? 0 : failures + 1;
-      if (failures >= FAILURES_BEFORE_STOPPING) {
-        setStatus('error');
-        return;
-      }
-      setProgress(index + 1);
+      setEvaluations(results);
+      setStatus('done');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      console.error('Analisi interrotta:', error);
+      setStatus('error');
     }
-    setEvaluations(results);
-    setStatus('done');
   };
 
   const cancel = () => {
@@ -100,7 +75,6 @@ export default function GameAnalysis({ initialFen, moves, reviewed, onReview }: 
     () => (status === 'done' ? flagMoves(getPlayedMoves(initialFen, moves), evaluations) : []),
     [evaluations, initialFen, moves, status],
   );
-  const missing = moves.filter((_, index) => !evaluations[index] || !evaluations[index + 1]).length;
   const count = (color: 'w' | 'b', verdict: Verdict) => (
     flagged.filter((move) => move.color === color && move.verdict === verdict).length
   );
@@ -154,10 +128,6 @@ export default function GameAnalysis({ initialFen, moves, reviewed, onReview }: 
               ))}
             </tbody>
           </table>
-
-          {missing > 0 && (
-            <p className="mt-2 text-sm text-[var(--bv-muted)]">{formatText(t.analysisMissing, { n: missing })}</p>
-          )}
 
           {flagged.length > 0 && (
             <>

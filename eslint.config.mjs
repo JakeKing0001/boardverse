@@ -20,6 +20,7 @@ export default defineConfig([
     'playwright-report/**',
     'test-results/**',
     'public/draco/**',
+    'public/stockfish/**',
     'next-env.d.ts',
   ]),
 ]);

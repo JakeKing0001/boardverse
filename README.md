@@ -42,7 +42,7 @@ captures, castling, check and the last move receive distinct visual feedback.
 - **Post-game analysis and daily puzzle:** Stockfish marks inaccuracies, mistakes and blunders with the better move; one puzzle a day is shared by every player, with a streak.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
-- **Chess intelligence:** `chess.js`, custom state logic and a Stockfish integration cover legal play and AI training.
+- **Chess engine in the browser:** Stockfish 19 (WebAssembly, 1.8 MB) runs in a Web Worker for the AI opponent and the analysis, with no engine server. Only the worker is allowed to run WebAssembly by the content security policy.
 - **Dual board renderer:** the 2D interface and full-viewport procedural Three.js arena consume the same FEN and legal-move model, so players can switch perspective without restarting a match.
 - **Product-level UX:** multilingual copy, responsive navigation, loading states, themes and accessibility preferences.
 - **Quality gates:** unit tests, browser smoke tests, linting and production builds run in CI.
@@ -52,7 +52,7 @@ flowchart LR
   UI[Next.js interface] --> API[Route handlers and service layer]
   API --> DB[(Supabase PostgreSQL + RLS)]
   API --> RT[Realtime game events]
-  UI --> SF[Stockfish analysis]
+  UI --> SF[Stockfish in a Web Worker]
   DB --> AUTH[Supabase Auth]
 ```
 
@@ -116,4 +116,7 @@ flows in staging.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE), except for the files in
+[`public/stockfish/`](public/stockfish/19.0.2/README.txt): Stockfish is a separate
+program under the GNU GPL v3, included unmodified with its license and a link to
+its source code.

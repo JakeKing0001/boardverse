@@ -47,9 +47,4 @@ describe("analisi", () => {
     expect(flagged).toMatchObject([{ color: "b", san: "f6", verdict: "inaccuracy" }]);
     expect(flagMoves(played, [pawns(0.3, "e2e4"), pawns(0.3, "e7e5"), pawns(-2, "d2d4")])).toEqual([]);
   });
-
-  it("non giudica le mosse senza valutazione", () => {
-    const played = getPlayedMoves(STANDARD_START_FEN, FOOLS_MATE);
-    expect(flagMoves(played, [null, pawns(3, "e7e5"), null, null, null])).toEqual([]);
-  });
 });

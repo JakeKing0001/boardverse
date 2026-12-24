@@ -39,6 +39,18 @@ export default function AboutPage() {
             </div>
           </section>
 
+          <p className="mt-6 text-base leading-7 text-[var(--bv-muted)]">
+            {t.engineCredit}{' '}
+            <a
+              href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[var(--bv-primary)] underline underline-offset-4"
+            >
+              {t.sourceCode}
+            </a>
+          </p>
+
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <Link href="/gameMode" className="bv-button-primary px-6">
               {t.play}

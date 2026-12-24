@@ -59,7 +59,7 @@
   "timeMinimumHint": "Définissez au moins 30 secondes.",
   "timeStartCustom": "Démarrer la partie",
   "stockfishThinking": "Stockfish réfléchit…",
-  "stockfishFallback": "Moteur local actif",
+  "stockfishFallback": "Sans Stockfish : moteur simple",
   "stockfishDifficulty": "Difficulté de Stockfish",
   "stockfishDifficultyDescription": "Plus le niveau est élevé, plus le moteur calcule de coups à l'avance.",
   "difficultyBeginner": "Débutant",
@@ -367,13 +367,11 @@
   "drawRepetition": "Nulle : même position pour la troisième fois.",
   "drawFiftyMoves": "Nulle : 50 coups chacun sans prise ni coup de pion.",
   "drawMaterial": "Nulle : avec les pièces restantes, personne ne peut mater.",
-  "engineError": "Le moteur n’arrive pas à analyser cette position. Réessayez.",
   "analysis": "Analyse",
-  "analysisNote": "Stockfish évalue chaque position et signale les erreurs. Comptez environ 3 secondes par coup.",
+  "analysisNote": "Stockfish évalue chaque position sur votre appareil et signale les erreurs.",
   "analysisStart": "Analyser",
   "analysisProgress": "Positions évaluées : {n} sur {total}",
-  "analysisError": "Le moteur ne répond pas. Réessayez dans quelques minutes.",
-  "analysisMissing": "Coups non jugés car le moteur n’a pas répondu : {n}.",
+  "analysisError": "Stockfish ne s’est pas chargé. Vérifiez la connexion et réessayez.",
   "analysisLegend": "Touchez un coup pour le voir : en rouge le coup joué, en vert le meilleur.",
   "analysisBest": "Meilleur : {move}",
   "analysisBack": "Position finale",
@@ -388,5 +386,7 @@
   "dailyStreak": "Jours d’affilée : {n}",
   "challengeHint": "Indice",
   "challengeNotForced": "C’est mat, mais les Noirs avaient une meilleure défense. Cherchez le coup qui ne laisse pas le choix.",
-  "challengeSaveError": "Défi résolu, mais l’enregistrement a échoué. Réessayez."
+  "challengeSaveError": "Défi résolu, mais l’enregistrement a échoué. Réessayez.",
+  "engineCredit": "Le moteur est Stockfish 19, un logiciel libre sous licence GPL-3.0.",
+  "sourceCode": "Code source"
 }

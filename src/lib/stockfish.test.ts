@@ -7,6 +7,7 @@ import {
     isLegalUciMove,
     normalizeStockfishDifficulty,
     parseUciMove,
+    readScore,
     stockfishDepthForDifficulty,
 } from './stockfish';
 
@@ -15,6 +16,19 @@ describe('Stockfish helpers', () => {
         expect(extractUciMove('bestmove b7b6 ponder f3e5')).toBe('b7b6');
         expect(extractUciMove('e7e8q')).toBe('e7e8q');
         expect(extractUciMove('No best move')).toBeNull();
+    });
+
+    it('legge il punteggio dal punto di vista del Bianco', () => {
+        const white = new Chess().fen();
+        const black = white.replace(' w ', ' b ');
+        const line = (score: string) => `info depth 12 seldepth 18 multipv 1 score ${score} nodes 9000 pv e2e4`;
+
+        expect(readScore(line('cp 31'), white)).toEqual({ pawns: 0.31, mate: null });
+        expect(readScore(line('cp 31'), black)).toEqual({ pawns: -0.31, mate: null });
+        expect(readScore(line('mate 2'), black)).toEqual({ pawns: null, mate: -2 });
+        expect(readScore(line('mate -1'), black)).toEqual({ pawns: null, mate: 1 });
+        expect(readScore(line('cp -152 upperbound'), white)).toBeNull();
+        expect(readScore('bestmove e2e4 ponder e7e5', white)).toBeNull();
     });
 
     it('rifiuta mosse non valide per la posizione corrente', () => {

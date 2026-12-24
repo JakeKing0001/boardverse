@@ -59,7 +59,7 @@
   "timeMinimumHint": "Imposta almeno 30 secondi.",
   "timeStartCustom": "Inizia la partita",
   "stockfishThinking": "Stockfish sta pensando…",
-  "stockfishFallback": "Motore locale attivo",
+  "stockfishFallback": "Senza Stockfish: motore semplice",
   "stockfishDifficulty": "Difficoltà di Stockfish",
   "stockfishDifficultyDescription": "Più il livello è alto, più mosse in avanti calcola il motore.",
   "difficultyBeginner": "Principiante",
@@ -367,13 +367,11 @@
   "drawRepetition": "Patta: stessa posizione per la terza volta.",
   "drawFiftyMoves": "Patta: 50 mosse a testa senza catture né mosse di pedone.",
   "drawMaterial": "Patta: con i pezzi rimasti nessuno può dare matto.",
-  "engineError": "Il motore non riesce ad analizzare questa posizione. Riprova.",
   "analysis": "Analisi",
-  "analysisNote": "Stockfish valuta ogni posizione e segna gli errori. Servono circa 3 secondi per mossa.",
+  "analysisNote": "Stockfish valuta ogni posizione sul tuo dispositivo e segna gli errori.",
   "analysisStart": "Analizza",
   "analysisProgress": "Posizioni valutate: {n} di {total}",
-  "analysisError": "Il motore non risponde. Riprova tra qualche minuto.",
-  "analysisMissing": "Mosse non giudicate perché il motore non ha risposto: {n}.",
+  "analysisError": "Stockfish non si è caricato. Controlla la connessione e riprova.",
   "analysisLegend": "Tocca una mossa per vederla: in rosso quella giocata, in verde la migliore.",
   "analysisBest": "Migliore: {move}",
   "analysisBack": "Posizione finale",
@@ -388,5 +386,7 @@
   "dailyStreak": "Giorni di fila: {n}",
   "challengeHint": "Suggerimento",
   "challengeNotForced": "È matto, ma il Nero aveva una difesa migliore. Cerca la mossa che non lascia scelta.",
-  "challengeSaveError": "Sfida risolta, ma non sono riuscito a salvarla. Riprova."
+  "challengeSaveError": "Sfida risolta, ma non sono riuscito a salvarla. Riprova.",
+  "engineCredit": "Il motore è Stockfish 19, software libero con licenza GPL-3.0.",
+  "sourceCode": "Codice sorgente"
 }

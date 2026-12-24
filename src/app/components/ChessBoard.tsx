@@ -12,7 +12,6 @@ import {
 import { usePieceContext } from './PieceContext';
 import PromotionModal from './PromotionModal';
 import CheckMateModal from './CheckMateModal';
-import { fetchStockfishData } from '../stockFishUtils';
 import ChessTimer from './ChessTimer';
 import TimerModal from './TimerModal';
 import Sidebar from './SideBar';
@@ -46,6 +45,7 @@ import {
     STOCKFISH_LEVELS,
 } from '../../lib/stockfish';
 import { getLegalMoveTargets } from '../../lib/chessView';
+import { askStockfish, loadStockfish } from '../../lib/engine';
 import { formatText } from '../../lib/formatText';
 import { getClocks, getMoveRows, getOnlineOutcome, getPositionOutcome, mergeMoves } from '../../lib/gameRecord';
 import type { FlaggedMove } from '../../lib/analysis';
@@ -68,6 +68,8 @@ const ChessBoard3D = dynamic(() => import('./ChessBoard3D'), {
 // Margine prima di segnare il tempo scaduto: una mossa già inviata può essere in arrivo.
 const TIMEOUT_GRACE_MS = 1_500;
 const TIMEOUT_RETRY_MS = 5_000;
+// Ai livelli bassi il motore risponde in pochi millisecondi: senza pausa le due mosse si confondono.
+const MIN_THINKING_MS = 500;
 
 const DRAW_TEXTS: Partial<Record<GameEndReason, string>> = {
     agreement: 'drawAgreement',
@@ -210,7 +212,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const [cpuMoves, setCpuMoves] = useState<string[]>([]);
     const [cpuIndex, setCpuIndex] = useState(0);
     const [cpuMoveInProgress, setCpuMoveInProgress] = useState(false);
-    const [stockfishSource, setStockfishSource] = useState<'stockfish' | 'local-fallback' | null>(null);
+    const [engineFailed, setEngineFailed] = useState(false);
 
     const [shouldRotate, setShouldRotate] = useState(false);
 
@@ -416,6 +418,11 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         return drawnRef.current;
     }, [initialFEN]);
 
+    // Il motore pesa 1,8 MB: si scarica mentre il giocatore pensa alla prima mossa.
+    useEffect(() => {
+        if (mode === 'ai') loadStockfish();
+    }, [mode]);
+
     // Stockfish muove soltanto quando è il turno del nero. La richiesta viene
     // annullata se la posizione cambia, evitando risposte fuori ordine.
     useEffect(() => {
@@ -427,14 +434,18 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         const controller = new AbortController();
         let active = true;
         setCpuMoveInProgress(true);
-        setStockfishSource(null);
 
         const playStockfishMove = async () => {
             try {
-                const analysis = await fetchStockfishData(fenState, stockfishDepth, controller.signal);
+                const [reply] = await Promise.all([
+                    engineFailed
+                        ? chooseFallbackMove(fenState)!
+                        : askStockfish(fenState, stockfishDepth, controller.signal).then(({ best }) => best),
+                    new Promise((resolve) => { setTimeout(resolve, MIN_THINKING_MS); }),
+                ]);
                 if (!active) return;
 
-                const engineResult = applyUciMove(fenState, analysis.move, 'b');
+                const engineResult = applyUciMove(fenState, reply, 'b');
                 const { move: appliedMove, fen: newFen } = engineResult;
                 const fromSquare = appliedMove.from;
                 const toSquare = appliedMove.to;
@@ -450,7 +461,6 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 setBlackQueenSide(castlingRights.includes('q'));
                 setLastMove(`${fromSquare}${toSquare}`);
                 setSelectedPiece(null);
-                setStockfishSource(analysis.source);
                 setIsInCheck(engineResult.isCheck);
 
                 if (engineResult.isCheckmate) {
@@ -461,9 +471,10 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     setShowCheckMateDiv(true);
                 }
             } catch (error) {
-                if (error instanceof DOMException && error.name === 'AbortError') return;
-                console.error('Analisi Stockfish non disponibile:', error);
-                toast.error(t.engineError);
+                if (!active) return;
+                console.error('Stockfish non disponibile:', error);
+                // L'effetto riparte e risponde il motore semplice.
+                setEngineFailed(true);
             } finally {
                 if (active) setCpuMoveInProgress(false);
             }
@@ -474,7 +485,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             active = false;
             controller.abort();
         };
-    }, [fenState, mode, recordLocalMove, setSelectedPiece, stockfishDepth, t]);
+    }, [engineFailed, fenState, mode, recordLocalMove, setSelectedPiece, stockfishDepth]);
 
     useEffect(() => {
 
@@ -878,6 +889,13 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         </div>
     );
 
+    const engineStatus = mode === 'ai' && (cpuMoveInProgress || engineFailed) && (
+        <span role="status" className="flex items-center gap-2 whitespace-nowrap">
+            <span className={`h-2.5 w-2.5 rounded-full ${cpuMoveInProgress ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} />
+            {cpuMoveInProgress ? t.stockfishThinking : t.stockfishFallback}
+        </span>
+    );
+
     return (
         <>
             <Sidebar />
@@ -980,30 +998,16 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     {showMovesDiv && (
                         <MovesModal onMovesComplete={handleMovesComplete} />
                     )}
-                    {mode === 'ai' && (cpuMoveInProgress || stockfishSource === 'local-fallback') && (
-                        <div
-                            role="status"
-                            aria-live="polite"
-                            className={`absolute left-1/2 ${boardView === '3d' ? 'top-24' : 'top-4'} z-40 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--bv-line)] bg-[var(--bv-surface)] px-4 py-2 text-base font-semibold text-[var(--bv-text)]`}
-                        >
-                            {cpuMoveInProgress ? (
-                                <>
-                                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
-                                    {t.stockfishThinking}
-                                </>
-                            ) : (
-                                <>
-                                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                                    {t.stockfishFallback}
-                                </>
-                            )}
+                    {boardView === '3d' && engineStatus && (
+                        <div className="absolute left-1/2 top-24 z-40 -translate-x-1/2 rounded-xl border border-[var(--bv-line)] bg-[var(--bv-surface)] px-4 py-2 text-base font-semibold text-[var(--bv-text)]">
+                            {engineStatus}
                         </div>
                     )}
 
                     <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto xl:items-start xl:-translate-x-32">
                         {mode === 'ai' && boardView === '2d' && (
                             <div className="self-end text-base font-semibold text-[var(--bv-muted)] sm:self-center xl:self-start">
-                                {t.stockfishDifficulty}: {t[stockfishLevel.key]} · {stockfishDifficulty}/5
+                                {engineStatus || `${t.stockfishDifficulty}: ${t[stockfishLevel.key]} · ${stockfishDifficulty}/5`}
                             </div>
                         )}
                         {boardView === '2d' && renderBoardViewSwitcher()}

@@ -44,6 +44,15 @@ export function extractUciMove(bestMove: unknown): string | null {
     return bareMove?.[1]?.toLowerCase() ?? null;
 }
 
+/** Legge il punteggio da una riga "info" del motore, visto dal Bianco invece che da chi muove. */
+export function readScore(line: string, fen: string) {
+    const match = line.match(/ score (cp|mate) (-?\d+) (?!lowerbound|upperbound)/);
+    if (!match) return null;
+
+    const value = Number(match[2]) * (fen.split(' ')[1] === 'w' ? 1 : -1);
+    return match[1] === 'cp' ? { pawns: value / 100, mate: null } : { pawns: null, mate: value };
+}
+
 export function parseUciMove(uciMove: string) {
     const match = uciMove.match(UCI_MOVE_PATTERN);
     if (!match || match[0].length !== uciMove.length) return null;

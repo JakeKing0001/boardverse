@@ -59,7 +59,7 @@
   "timeMinimumHint": "Set at least 30 seconds.",
   "timeStartCustom": "Start game",
   "stockfishThinking": "Stockfish is thinking…",
-  "stockfishFallback": "Local engine active",
+  "stockfishFallback": "Without Stockfish: simple engine",
   "stockfishDifficulty": "Stockfish difficulty",
   "stockfishDifficultyDescription": "The higher the level, the more moves ahead the engine calculates.",
   "difficultyBeginner": "Beginner",
@@ -367,13 +367,11 @@
   "drawRepetition": "Draw: same position for the third time.",
   "drawFiftyMoves": "Draw: 50 moves each without a capture or a pawn move.",
   "drawMaterial": "Draw: neither side has enough pieces left to give mate.",
-  "engineError": "The engine cannot analyse this position. Try again.",
   "analysis": "Analysis",
-  "analysisNote": "Stockfish evaluates every position and marks the errors. It takes about 3 seconds per move.",
+  "analysisNote": "Stockfish evaluates every position on your device and marks the errors.",
   "analysisStart": "Analyse",
   "analysisProgress": "Positions evaluated: {n} of {total}",
-  "analysisError": "The engine is not responding. Try again in a few minutes.",
-  "analysisMissing": "Moves not judged because the engine did not respond: {n}.",
+  "analysisError": "Stockfish did not load. Check your connection and try again.",
   "analysisLegend": "Tap a move to see it: the move played in red, the best one in green.",
   "analysisBest": "Best: {move}",
   "analysisBack": "Final position",
@@ -388,5 +386,7 @@
   "dailyStreak": "Days in a row: {n}",
   "challengeHint": "Hint",
   "challengeNotForced": "It is mate, but Black had a better defence. Look for the move that leaves no choice.",
-  "challengeSaveError": "Puzzle solved, but it could not be saved. Try again."
+  "challengeSaveError": "Puzzle solved, but it could not be saved. Try again.",
+  "engineCredit": "The engine is Stockfish 19, free software under the GPL-3.0 licence.",
+  "sourceCode": "Source code"
 }

@@ -77,13 +77,13 @@ export function winChance({ pawns, mate }: Evaluation): number {
   return 100 / (1 + Math.exp(-0.00368208 * centipawns));
 }
 
-/** Confronta ogni mossa con quella migliore. Dove manca una valutazione non giudica. */
-export function flagMoves(played: PlayedMove[], evaluations: (Evaluation | null)[]): FlaggedMove[] {
+/** Confronta ogni mossa con quella migliore. */
+export function flagMoves(played: PlayedMove[], evaluations: Evaluation[]): FlaggedMove[] {
   return played.flatMap((move, index) => {
     const before = evaluations[index];
     const after = evaluations[index + 1];
-    const best = before?.best ? parseUciMove(before.best) : null;
-    if (!before || !after || !best || before.best === move.uci) return [];
+    const best = before.best ? parseUciMove(before.best) : null;
+    if (!best || before.best === move.uci) return [];
 
     const change = winChance(before) - winChance(after);
     const loss = move.color === 'w' ? change : -change;

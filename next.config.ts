@@ -1,9 +1,9 @@
 import type { NextConfig } from 'next';
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
-const contentSecurityPolicy = [
+const getContentSecurityPolicy = (extraScriptSource = '') => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ''}${extraScriptSource}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data: https://*.supabase.co",
   "font-src 'self' data:",
@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            value: contentSecurityPolicy.replace(/\s{2,}/g, ' ').trim(),
+            value: getContentSecurityPolicy(),
           },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -44,6 +44,15 @@ const nextConfig: NextConfig = {
             key: 'Cross-Origin-Opener-Policy',
             value: 'same-origin-allow-popups',
           },
+        ],
+      },
+      {
+        // Il motore gira in un Web Worker, che segue la politica del proprio
+        // file: WebAssembly è permesso qui e non nelle pagine.
+        source: '/stockfish/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: getContentSecurityPolicy(" 'wasm-unsafe-eval'") },
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
         ],
       },
     ];

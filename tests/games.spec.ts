@@ -247,14 +247,6 @@ test('la stessa posizione per la terza volta è patta', async ({ page }) => {
 });
 
 test("l'analisi segna l'errore e mostra la mossa migliore sulla scacchiera", async ({ page }) => {
-  const answers = [[0.3, 'e2e4'], [-0.2, 'e7e5'], [-0.4, 'b1c3'], [null, 'd8h4']] as const;
-  let requests = 0;
-  await page.route('**/api/stockfish?**', (route) => {
-    requests += 1;
-    const [, turn, , , , number] = new URL(route.request().url()).searchParams.get('fen')!.split(' ');
-    const [evaluation, move] = answers[(Number(number) - 1) * 2 + (turn === 'b' ? 1 : 0)];
-    return route.fulfill({ json: { success: true, source: 'stockfish', move, bestmove: move, evaluation, mate: evaluation === null ? -1 : null, continuation: '' } });
-  });
   await page.goto('/chessboard?mode=multiplayer&time=600');
   await expect(page.locator('#g1 img')).toBeVisible();
   const panel = page.getByRole('region', { name: 'Analisi' });
@@ -265,33 +257,32 @@ test("l'analisi segna l'errore e mostra la mossa migliore sulla scacchiera", asy
 
   await panel.getByRole('button', { name: 'Analizza' }).click();
   await expect(panel.getByRole('row', { name: 'Errori gravi 1 0' })).toBeVisible();
-  // La posizione di matto non ha bisogno del motore.
-  expect(requests).toBe(4);
 
   const mistake = panel.getByRole('button', { name: /2\. g4 Errore grave/ });
-  await expect(mistake).toContainText('Migliore: Cc3');
+  await expect(mistake).toContainText('-M1');
   await mistake.click();
   await expect(page.locator('#g2 img')).toBeVisible();
   await expect(page.locator('#g2')).toHaveClass(/is-review-played/);
-  await expect(page.locator('#c3')).toHaveClass(/is-review-best/);
+  await expect(page.locator('.is-review-best')).toHaveCount(2);
 
   await panel.getByRole('button', { name: 'Posizione finale' }).click();
   await expect(page.locator('#g2 img')).toHaveCount(0);
   await expect(page.locator('#h4 img')).toBeVisible();
 });
 
-test("se il motore non risponde l'analisi si ferma e si può riprovare", async ({ page }) => {
-  await page.route('**/api/stockfish?**', (route) => route.fulfill({
-    json: { success: true, source: 'local-fallback', move: 'e2e4', bestmove: 'bestmove e2e4', evaluation: null, mate: null, continuation: '' },
-  }));
+test("se il motore non si carica l'analisi si ferma e si può riprovare", async ({ page }) => {
+  await page.route('**/stockfish/**', (route) => route.abort());
   await page.goto('/chessboard?mode=multiplayer&time=600');
   await expect(page.locator('#g1 img')).toBeVisible();
   await play(page, 'f2f3', 'e7e5', 'g2g4', 'd8h4');
   await page.getByRole('dialog').getByRole('button', { name: 'Chiudi' }).click();
   const panel = page.getByRole('region', { name: 'Analisi' });
   await panel.getByRole('button', { name: 'Analizza' }).click();
-  await expect(panel.getByText('Il motore non risponde. Riprova tra qualche minuto.')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Riprova' })).toBeEnabled();
+  await expect(panel.getByText('Stockfish non si è caricato. Controlla la connessione e riprova.')).toBeVisible();
+
+  await page.unroute('**/stockfish/**');
+  await panel.getByRole('button', { name: 'Riprova' }).click();
+  await expect(panel.getByRole('row', { name: 'Errori gravi 1 0' })).toBeVisible();
 });
 
 test('i suoni si spengono e la scelta resta', async ({ page }) => {

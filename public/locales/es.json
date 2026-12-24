@@ -59,7 +59,7 @@
   "timeMinimumHint": "Configura al menos 30 segundos.",
   "timeStartCustom": "Iniciar partida",
   "stockfishThinking": "Stockfish está pensando…",
-  "stockfishFallback": "Motor local activo",
+  "stockfishFallback": "Sin Stockfish: motor sencillo",
   "stockfishDifficulty": "Dificultad de Stockfish",
   "stockfishDifficultyDescription": "Cuanto más alto es el nivel, más jugadas por delante calcula el motor.",
   "difficultyBeginner": "Principiante",
@@ -367,13 +367,11 @@
   "drawRepetition": "Tablas: misma posición por tercera vez.",
   "drawFiftyMoves": "Tablas: 50 jugadas de cada bando sin capturas ni movimientos de peón.",
   "drawMaterial": "Tablas: con las piezas que quedan nadie puede dar mate.",
-  "engineError": "El motor no consigue analizar esta posición. Inténtalo de nuevo.",
   "analysis": "Análisis",
-  "analysisNote": "Stockfish evalúa cada posición y marca los errores. Tarda unos 3 segundos por jugada.",
+  "analysisNote": "Stockfish evalúa cada posición en tu dispositivo y marca los errores.",
   "analysisStart": "Analizar",
   "analysisProgress": "Posiciones evaluadas: {n} de {total}",
-  "analysisError": "El motor no responde. Inténtalo de nuevo en unos minutos.",
-  "analysisMissing": "Jugadas sin valorar porque el motor no respondió: {n}.",
+  "analysisError": "Stockfish no se ha cargado. Comprueba la conexión e inténtalo de nuevo.",
   "analysisLegend": "Toca una jugada para verla: en rojo la jugada realizada, en verde la mejor.",
   "analysisBest": "Mejor: {move}",
   "analysisBack": "Posición final",
@@ -388,5 +386,7 @@
   "dailyStreak": "Días seguidos: {n}",
   "challengeHint": "Pista",
   "challengeNotForced": "Es mate, pero el Negro tenía una defensa mejor. Busca la jugada que no deja elección.",
-  "challengeSaveError": "Desafío resuelto, pero no se ha podido guardar. Inténtalo de nuevo."
+  "challengeSaveError": "Desafío resuelto, pero no se ha podido guardar. Inténtalo de nuevo.",
+  "engineCredit": "El motor es Stockfish 19, software libre con licencia GPL-3.0.",
+  "sourceCode": "Código fuente"
 }

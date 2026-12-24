@@ -219,54 +219,49 @@ test('ChooseTime conserva la modalità e avvia anche un tempo personalizzato', a
   await expect(page.locator('#e2 img')).toHaveAttribute('src', /wp\.svg$/);
 });
 
-test('la modalità IA usa la route interna e applica una sola risposta valida', async ({ page }) => {
+test('in modalità IA Stockfish risponde dal browser, senza servizi esterni', async ({ page }) => {
   const pageErrors: string[] = [];
-  const directStockfishRequests: string[] = [];
-  const apiRequests: string[] = [];
+  const engineRequests: string[] = [];
+  const externalHosts = new Set<string>();
 
   page.on('pageerror', (error) => {
     pageErrors.push(error.stack || error.message);
   });
   page.on('request', (request) => {
-    if (request.url().includes('stockfish.online')) {
-      directStockfishRequests.push(request.url());
+    const { protocol, hostname } = new URL(request.url());
+    if (protocol.startsWith('http') && hostname !== '127.0.0.1' && !hostname.endsWith('.supabase.co')) {
+      externalHosts.add(hostname);
     }
   });
-  await page.route('**/api/stockfish?**', async (route) => {
-    apiRequests.push(route.request().url());
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        source: 'stockfish',
-        move: 'e7e5',
-        bestmove: 'bestmove e7e5',
-        evaluation: 0,
-        mate: null,
-        continuation: 'e7e5',
-      }),
-    });
+  await page.route('**/stockfish/**/*.wasm', async (route) => {
+    engineRequests.push(route.request().url());
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
   });
 
   await page.goto('/chessboard?mode=ai&time=600');
-  const fromSquare = page.locator('#e2');
-  const toSquare = page.locator('#e4');
-
-  await fromSquare.click();
-  await expect(toSquare).toHaveClass(/move-quiet/);
-  await toSquare.click();
+  await page.locator('#e2').click();
+  await expect(page.locator('#e4')).toHaveClass(/move-quiet/);
+  await page.locator('#e4').click();
 
   await expect(page.getByRole('status')).toContainText('Stockfish sta pensando');
-  await expect(page.locator('#e5 img')).toHaveAttribute('src', /bp\.svg$/, { timeout: 15_000 });
-  await expect(page.locator('#e7 img')).toHaveCount(0);
+  await expect(page.locator('.board-square img[src*="/b"]')).toHaveCount(16);
+  await expect(page.getByRole('list', { name: 'Mosse' }).getByRole('listitem')).toHaveText(/^1\.\s*e4\s*\S+/);
+  await expect(page.getByRole('status')).toHaveCount(0);
 
-  expect(apiRequests).toHaveLength(1);
-  expect(new URL(apiRequests[0]).searchParams.get('fen')).toContain(' b ');
-  expect(new URL(apiRequests[0]).searchParams.get('depth')).toBe('10');
-  expect(directStockfishRequests).toEqual([]);
+  expect(engineRequests).toHaveLength(1);
+  expect([...externalHosts]).toEqual([]);
   expect(pageErrors).toEqual([]);
+});
+
+test('se Stockfish non si carica risponde il motore semplice', async ({ page }) => {
+  await page.route('**/stockfish/**', (route) => route.abort());
+  await page.goto('/chessboard?mode=ai&time=600');
+  await page.locator('#e2').click();
+  await page.locator('#e4').click();
+
+  await expect(page.getByRole('list', { name: 'Mosse' }).getByRole('listitem')).toHaveText(/^1\.\s*e4\s*\S+/);
+  await expect(page.getByRole('status')).toContainText('Senza Stockfish: motore semplice');
 });
 
 test('il catalogo challenge carica filtri e puzzle', async ({ page }, testInfo) => {

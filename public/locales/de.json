@@ -59,7 +59,7 @@
   "timeMinimumHint": "Stelle mindestens 30 Sekunden ein.",
   "timeStartCustom": "Partie starten",
   "stockfishThinking": "Stockfish denkt nach…",
-  "stockfishFallback": "Lokale Engine aktiv",
+  "stockfishFallback": "Ohne Stockfish: einfache Engine",
   "stockfishDifficulty": "Stockfish-Schwierigkeit",
   "stockfishDifficultyDescription": "Je höher die Stufe, desto mehr Züge rechnet die Engine voraus.",
   "difficultyBeginner": "Anfänger",
@@ -367,13 +367,11 @@
   "drawRepetition": "Remis: dieselbe Stellung zum dritten Mal.",
   "drawFiftyMoves": "Remis: je 50 Züge ohne Schlagen und ohne Bauernzug.",
   "drawMaterial": "Remis: Mit den übrigen Figuren kann niemand mattsetzen.",
-  "engineError": "Die Engine kann diese Stellung nicht analysieren. Versuche es erneut.",
   "analysis": "Analyse",
-  "analysisNote": "Stockfish bewertet jede Stellung und markiert die Fehler. Das dauert etwa 3 Sekunden pro Zug.",
+  "analysisNote": "Stockfish bewertet jede Stellung auf deinem Gerät und markiert die Fehler.",
   "analysisStart": "Analysieren",
   "analysisProgress": "Bewertete Stellungen: {n} von {total}",
-  "analysisError": "Die Engine antwortet nicht. Versuche es in ein paar Minuten erneut.",
-  "analysisMissing": "Nicht beurteilte Züge, weil die Engine nicht geantwortet hat: {n}.",
+  "analysisError": "Stockfish wurde nicht geladen. Prüfe die Verbindung und versuche es erneut.",
   "analysisLegend": "Tippe auf einen Zug, um ihn zu sehen: rot der gespielte, grün der beste.",
   "analysisBest": "Besser: {move}",
   "analysisBack": "Endstellung",
@@ -388,5 +386,7 @@
   "dailyStreak": "Tage in Folge: {n}",
   "challengeHint": "Hinweis",
   "challengeNotForced": "Es ist matt, aber Schwarz hatte eine bessere Verteidigung. Suche den Zug, der keine Wahl lässt.",
-  "challengeSaveError": "Aufgabe gelöst, aber das Speichern ist fehlgeschlagen. Versuche es erneut."
+  "challengeSaveError": "Aufgabe gelöst, aber das Speichern ist fehlgeschlagen. Versuche es erneut.",
+  "engineCredit": "Die Engine ist Stockfish 19, freie Software unter der GPL-3.0-Lizenz.",
+  "sourceCode": "Quellcode"
 }
