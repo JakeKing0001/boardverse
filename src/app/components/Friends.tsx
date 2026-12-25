@@ -21,7 +21,8 @@ export default function FriendsPage() {
   const [activeTab, setActiveTab] = useState<"friends" | "requests">("friends");
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<UserProfile[] | null>(null);
+  const [searchedName, setSearchedName] = useState<string | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
   const [invited, setInvited] = useState<{ id: number; name: string } | null>(null);
 
   const openSearch = () => {
@@ -30,21 +31,27 @@ export default function FriendsPage() {
       return;
     }
     setSearchQuery("");
-    setSearchResults(null);
+    setSearchedName(null);
     setShowSearch(true);
   };
 
-  const handleSearch = (event: FormEvent) => {
+  const handleSearch = async (event: FormEvent) => {
     event.preventDefault();
     const query = searchQuery.trim().toLowerCase();
     if (!query) {
       toast.error(t.enterValidUsername);
       return;
     }
-    setSearchResults(allUsers.filter((candidate) => (
-      candidate.id !== user?.id && candidate.username?.toLowerCase().includes(query)
-    )));
+    // Chi si è iscritto dopo l'apertura della pagina non è ancora nell'elenco.
+    setIsSearching(true);
+    await refreshSocial();
+    setIsSearching(false);
+    setSearchedName(query);
   };
+
+  const searchResults = searchedName === null ? null : allUsers.filter((candidate) => (
+    candidate.id !== user?.id && candidate.username?.toLowerCase().includes(searchedName)
+  ));
 
   const addFriend = async (candidate: UserProfile) => {
     try {
@@ -193,7 +200,7 @@ export default function FriendsPage() {
                   placeholder={t.enterUsername}
                   className="bv-input min-w-0 flex-1"
                 />
-                <button type="submit" className="bv-button-primary">{t.search}</button>
+                <button type="submit" disabled={isSearching} className="bv-button-primary">{t.search}</button>
               </div>
             </form>
 

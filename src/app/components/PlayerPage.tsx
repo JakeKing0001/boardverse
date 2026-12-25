@@ -90,9 +90,7 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
   );
 
   const renderPlayer = (profile: PlayerProfile) => {
-    const stats = [
-      { label: t.rating, value: profile.rating },
-      ...(profile.position ? [{ label: t.statsRanking, value: profile.position }] : []),
+    const results = [
       { label: t.wins, value: profile.wins },
       { label: t.draws, value: profile.draws },
       { label: t.losses, value: profile.losses },
@@ -118,8 +116,31 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
         )}
         <div className="mt-6">{renderActions(profile)}</div>
 
-        <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4">
-          {stats.map(({ label, value }) => (
+        <section aria-labelledby="player-ratings" className="mt-8">
+          <h2 id="player-ratings" className="text-xl font-bold">{t.rating}</h2>
+          <dl className="mt-3 grid max-w-lg grid-cols-3 gap-4">
+            {profile.ratings.map(({ category, rating, position, total }) => (
+              <div key={category}>
+                <dt className="text-sm text-[var(--bv-muted)]">{t[category]}</dt>
+                <dd className="text-2xl font-bold tabular-nums">{rating}</dd>
+                {position && (
+                  <dd>
+                    <Link
+                      href={`/leaderboard?category=${category}`}
+                      aria-label={`${t.statsRanking}, ${t[category]}: ${position}/${total}`}
+                      className="inline-block py-1 text-sm tabular-nums underline underline-offset-4"
+                    >
+                      {position}/{total}
+                    </Link>
+                  </dd>
+                )}
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <dl className="mt-6 grid max-w-lg grid-cols-3 gap-4">
+          {results.map(({ label, value }) => (
             <div key={label}>
               <dt className="text-sm text-[var(--bv-muted)]">{label}</dt>
               <dd className="text-2xl font-bold tabular-nums">{value}</dd>

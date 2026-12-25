@@ -51,6 +51,7 @@ import { formatText } from '../../lib/formatText';
 import { getClocks, getMoveRows, getOnlineOutcome, getPositionOutcome, getReviewPositions, mergeMoves } from '../../lib/gameRecord';
 import { describeOutcome } from '../../lib/outcomeText';
 import type { FlaggedMove } from '../../lib/analysis';
+import { getTimeCategory } from '../../lib/timeCategory';
 import { areSoundsEnabled, playSound, setSoundsEnabled, soundForMove } from '../../lib/sounds';
 
 function Loading3D() {
@@ -125,6 +126,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
     const hostUser = allUsers.find((u) => u.id === gameData?.host_id);
     const guestUser = allUsers.find((u) => u.id === gameData?.guest_id);
+    const timeCategory = getTimeCategory(gameData?.time ?? 0);
+    const hostRating = hostUser?.ratings?.[timeCategory];
+    const guestRating = guestUser?.ratings?.[timeCategory];
 
     // Una mossa appena salvata: serve anche a stimare l'ora del server.
     const receiveMove = useCallback((move: StoredGameMove) => {
@@ -944,8 +948,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
                                 <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
-                                {guestUser?.rating && (
-                                    <span aria-label={`${t.rating} ${guestUser.rating}`} className="text-sm font-semibold tabular-nums">{guestUser.rating}</span>
+                                {guestRating && (
+                                    <span aria-label={`${t.rating} ${guestRating}`} className="text-sm font-semibold tabular-nums">{guestRating}</span>
                                 )}
                             </span>
                         </div>
@@ -965,8 +969,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
                                 <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
-                                {hostUser?.rating && (
-                                    <span aria-label={`${t.rating} ${hostUser.rating}`} className="text-sm font-semibold tabular-nums">{hostUser.rating}</span>
+                                {hostRating && (
+                                    <span aria-label={`${t.rating} ${hostRating}`} className="text-sm font-semibold tabular-nums">{hostRating}</span>
                                 )}
                             </span>
                         </div>

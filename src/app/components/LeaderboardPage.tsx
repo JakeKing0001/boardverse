@@ -4,12 +4,16 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { getLeaderboard, type Leaderboard, type LeaderboardRow } from '../../../services/players';
 import { formatText } from '../../lib/formatText';
+import { TIME_CATEGORIES, type TimeCategory } from '../../lib/timeCategory';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 
-/** Classifica Elo di tutti i giocatori con profilo pubblico, oppure solo tra amici. */
-export default function LeaderboardPage() {
+const RANGE: Record<TimeCategory, string> = { quick: 'quickRange', standard: 'standardRange', daily: 'dailyRange' };
+
+/** Una classifica Elo per tipo di partita: tutti i profili pubblici, oppure solo gli amici. */
+export default function LeaderboardPage({ initialCategory }: { initialCategory: TimeCategory }) {
   const { t, user, allUsers } = usePieceContext();
+  const [category, setCategory] = useState(initialCategory);
   const [onlyFriends, setOnlyFriends] = useState(false);
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
   const [hasError, setHasError] = useState(false);
@@ -19,14 +23,14 @@ export default function LeaderboardPage() {
     let active = true;
     setLeaderboard(null);
     setHasError(false);
-    getLeaderboard(onlyFriends)
+    getLeaderboard(category, onlyFriends)
       .then((data) => { if (active) setLeaderboard(data); })
       .catch((error) => {
         console.error('Unable to load the leaderboard:', error);
         if (active) setHasError(true);
       });
     return () => { active = false; };
-  }, [onlyFriends]);
+  }, [category, onlyFriends]);
 
   useEffect(() => (userId ? load() : undefined), [load, userId]);
 
@@ -54,17 +58,6 @@ export default function LeaderboardPage() {
     );
   };
 
-  const renderTab = (friendsOnly: boolean, label: string) => (
-    <button
-      type="button"
-      aria-pressed={onlyFriends === friendsOnly}
-      onClick={() => setOnlyFriends(friendsOnly)}
-      className={`flex-1 py-3 font-semibold ${onlyFriends === friendsOnly ? 'border-b-2 border-[var(--bv-primary)]' : 'text-[var(--bv-muted)]'}`}
-    >
-      {label}
-    </button>
-  );
-
   const missingNote = !leaderboard || leaderboard.me ? null
     : leaderboard.hasPlayed ? t.leaderboardNotPublic : t.leaderboardNotPlayed;
   // Chi è oltre il centesimo posto trova la propria riga in fondo.
@@ -85,8 +78,29 @@ export default function LeaderboardPage() {
           {user && (
             <>
               <div className="bv-tabs mt-8">
-                {renderTab(false, t.leaderboardAll)}
-                {renderTab(true, t.leaderboardFriends)}
+                {TIME_CATEGORIES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={category === id}
+                    onClick={() => setCategory(id)}
+                    className={`flex-1 px-2 py-3 font-semibold ${category === id ? 'border-b-2 border-[var(--bv-primary)]' : 'text-[var(--bv-muted)]'}`}
+                  >
+                    {t[id]}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6">
+                <p className="text-[var(--bv-muted)]">{t[RANGE[category]]}</p>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={onlyFriends}
+                    onChange={(event) => setOnlyFriends(event.target.checked)}
+                    className="h-5 w-5 accent-[var(--bv-primary)]"
+                  />
+                  {t.leaderboardOnlyFriends}
+                </label>
               </div>
               {hasError && (
                 <div className="mt-6">

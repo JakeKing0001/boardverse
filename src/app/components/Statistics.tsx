@@ -146,16 +146,26 @@ export default function Statistics() {
               {user && <Link href="/games" className="bv-button-ghost mt-4">{t.myGames}</Link>}
             </div>
             {user && !isLoading && !error && (
-              <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-base text-[var(--bv-muted)] sm:text-right">
-                <dt>{t.rating}</dt>
-                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">{stats.rating}</dd>
-                <dt>{t.statsRanking}</dt>
-                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">
-                  <Link href="/leaderboard" className="underline decoration-1 underline-offset-4">
-                    {stats.ranking ? `${stats.ranking}/${stats.totalPlayers}` : t.leaderboard}
-                  </Link>
-                </dd>
-              </dl>
+              <table className="self-start text-base sm:self-auto">
+                <caption className="pb-1 text-left text-[var(--bv-muted)]">{t.rating}</caption>
+                <tbody>
+                  {stats.ratings.map(({ category, rating, position, total }) => (
+                    <tr key={category}>
+                      <th scope="row" className="py-1 pr-5 text-left font-normal text-[var(--bv-muted)]">{t[category]}</th>
+                      <td className="py-1 pr-5 text-right text-xl font-bold tabular-nums">{rating}</td>
+                      <td className="py-1 text-right tabular-nums">
+                        <Link
+                          href={`/leaderboard?category=${category}`}
+                          aria-label={position ? `${t.statsRanking}, ${t[category]}: ${position}/${total}` : `${t.leaderboard}, ${t[category]}`}
+                          className="underline decoration-1 underline-offset-4"
+                        >
+                          {position ? `${position}/${total}` : t.leaderboard}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </header>
 

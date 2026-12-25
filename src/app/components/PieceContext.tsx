@@ -384,7 +384,7 @@ async function loadSocial(user: UserProfile, translations: Translation) {
     ]);
     const users = [
         ...directory.filter((candidate) => candidate.id !== user.id),
-        { ...user, rating: directory.find((candidate) => candidate.id === user.id)?.rating },
+        { ...user, ratings: directory.find((candidate) => candidate.id === user.id)?.ratings },
     ];
     return {
         users,

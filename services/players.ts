@@ -1,4 +1,15 @@
 import { supabase } from '../lib/supabase';
+import type { TimeCategory } from '../src/lib/timeCategory';
+
+/** Punteggio in un tipo di partita e posto nella sua classifica. */
+export interface Standing {
+  category: TimeCategory;
+  rating: number;
+  games: number;
+  /** Nullo per chi non è in classifica. */
+  position: number | null;
+  total: number;
+}
 
 export interface PlayerGame {
   id: string;
@@ -22,11 +33,10 @@ export interface PlayerProfile {
   createdAt: string | null;
   online: boolean;
   lastSeen: string | null;
-  rating: number;
+  ratings: Standing[];
   wins: number;
   losses: number;
   draws: number;
-  position: number | null;
   relation: 'self' | 'friend' | 'sent' | 'received' | 'none' | 'closed';
   /** Nullo se il giocatore tiene privata la cronologia. */
   games: PlayerGame[] | null;
@@ -56,8 +66,8 @@ export const getPlayerProfile = async (userId: number): Promise<PlayerProfile | 
   return data as PlayerProfile | null;
 };
 
-export const getLeaderboard = async (onlyFriends: boolean): Promise<Leaderboard> => {
-  const { data, error } = await supabase.rpc('get_leaderboard', { only_friends: onlyFriends });
+export const getLeaderboard = async (category: TimeCategory, onlyFriends: boolean): Promise<Leaderboard> => {
+  const { data, error } = await supabase.rpc('get_leaderboard', { game_category: category, only_friends: onlyFriends });
   if (error) throw error;
   return data as Leaderboard;
 };

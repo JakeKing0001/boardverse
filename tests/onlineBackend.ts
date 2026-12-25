@@ -106,8 +106,12 @@ export async function openOnlineGame(
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     if (path.endsWith('/auth/v1/user')) return reply(route, { id: 'auth-anna', aud: 'authenticated', email: 'anna@example.test' });
     const action = path.match(/\/rpc\/(\w+)$/)?.[1];
-    if (action === 'get_user_directory') return reply(route, [{ ...ME, rating: 1200 }, { ...OPPONENT, rating: 1216 }]);
+    if (action === 'get_user_directory') return reply(route, [
+      { ...ME, ratings: { quick: 1100, standard: 1200, daily: 1300 } },
+      { ...OPPONENT, ratings: { quick: 1050, standard: 1216, daily: 1200 } },
+    ]);
     if (action === 'check_in') return reply(route, { friends: [], requests: [], invites: [], waiting: [], games: [], unread: [], ...backend.inbox });
+    if (action === 'email_alerts_available' && !(action in rpc)) return reply(route, false);
     if (action && action in rpc) {
       backend.calls.push(action);
       return reply(route, rpc[action](request.postDataJSON() ?? {}) ?? null);

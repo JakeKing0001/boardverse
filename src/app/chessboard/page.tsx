@@ -102,6 +102,16 @@ function ChessboardPageContent() {
     void refreshSocial();
   }, [isUnknownOpponent, opponentId, refreshSocial]);
 
+  // Finita la partita i punteggi cambiano: si rileggono per la scacchiera e per la prossima.
+  const hasSeenPlay = useRef(false);
+  const status = game?.status;
+  useEffect(() => {
+    if (status === "playing") hasSeenPlay.current = true;
+    if (status !== "complete" || !hasSeenPlay.current) return;
+    hasSeenPlay.current = false;
+    void refreshSocial();
+  }, [refreshSocial, status]);
+
   const cancelGame = async () => {
     try {
       await cancelWaitingGame(gameId);

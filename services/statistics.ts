@@ -1,3 +1,5 @@
+import type { Standing } from './players';
+
 export interface MonthlyStatistic {
   period: string;
   matches: number;
@@ -19,10 +21,7 @@ export interface UserStatistics {
   bestWinStreak: number;
   averageGameDurationSeconds: number;
   experiencePoints: number;
-  rating: number;
-  /** Posizione nella classifica Elo; nullo per chi non ne fa parte. */
-  ranking: number | null;
-  totalPlayers: number;
+  ratings: Standing[];
   monthly: MonthlyStatistic[];
   weekly: WeeklyStatistic[];
 }
@@ -37,9 +36,7 @@ export const emptyStatistics: UserStatistics = {
   bestWinStreak: 0,
   averageGameDurationSeconds: 0,
   experiencePoints: 0,
-  rating: 1200,
-  ranking: null,
-  totalPlayers: 0,
+  ratings: [],
   monthly: [],
   weekly: [],
 };

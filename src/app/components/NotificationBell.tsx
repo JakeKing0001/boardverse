@@ -1,6 +1,7 @@
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { Bell } from 'lucide-react';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
 import { formatDuration, formatText } from '../../lib/formatText';
 import { useNotifications } from './Notifications';
 import { chessboardUrl } from './OnlineGamePanel';
@@ -30,7 +31,9 @@ export default function NotificationBell() {
 
   return (
     <Popover className="relative">
+      {/* Il pannello elenca già le novità: gli avvisi ci finirebbero sopra. */}
       <PopoverButton
+        onClick={() => toast.dismiss()}
         aria-label={noticeCount > 0 ? `${t.notifications}: ${noticeCount}` : t.notifications}
         className="relative grid h-11 w-11 place-items-center rounded-xl border border-[var(--bv-line)] text-[var(--bv-muted)] transition hover:text-[var(--bv-text)] data-[open]:border-[var(--bv-primary)] data-[open]:text-[var(--bv-primary)]"
       >

@@ -59,7 +59,8 @@ export default function RootLayout({
   return (
     <html lang="it" data-scroll-behavior="smooth">
       <body className={`${geist.variable} font-sans antialiased`}>
-        <Toaster />
+        {/* Sotto la barra: sul telefono gli avvisi coprivano la campanella. */}
+        <Toaster containerStyle={{ top: 76 }} />
         <PieceProvider>
           <NotificationsProvider>{children}</NotificationsProvider>
         </PieceProvider>

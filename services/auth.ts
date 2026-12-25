@@ -67,6 +67,7 @@ export const settingsUser = async (formData: {
   location: string;
   birthdate: string;
   notifications_app: boolean;
+  notifications_email: boolean;
   game_invites: boolean;
   friend_requests: boolean;
   profile_visibility: string;

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createGame, getOpenGames, joinGame } from "../../../services/games";
 import { formatDuration, formatText } from "../../lib/formatText";
+import { getTimeCategory } from "../../lib/timeCategory";
 import { useNotifications } from "./Notifications";
 import { chessboardUrl } from "./OnlineGamePanel";
 import type { GameCursor, GameSummary } from "../../types/domain";
@@ -55,7 +56,7 @@ import { History, Plus, Search, X } from "lucide-react";
  */
 const OnlinePage = () => {
   const { isLoggedIn, user, allUsers, language, t, darkMode } = usePieceContext();
-  const { inbox, refreshInbox } = useNotifications();
+  const { inbox, refreshInbox, answerInvite } = useNotifications();
   const [showModal, setShowModal] = useState(false);
   const [modalType, setModalType] = useState('search'); // 'search', 'id' o 'create'
   const [modalTab, setModalTab] = useState('search'); // 'search' or 'id'
@@ -258,7 +259,8 @@ const OnlinePage = () => {
   // Il nome di chi ospita manca se il suo profilo è privato.
   const describeGame = (game: GameSummary) => {
     const host = allUsers.find(({ id }) => id === game.host_id);
-    return [host?.username && `${host.username}${host.rating ? ` (${host.rating})` : ''}`, formatDuration(game.time)]
+    const rating = host?.ratings?.[getTimeCategory(game.time)];
+    return [host?.username && `${host.username}${rating ? ` (${rating})` : ''}`, formatDuration(game.time)]
       .filter(Boolean)
       .join(' · ');
   };
@@ -328,10 +330,22 @@ const OnlinePage = () => {
             </Link>
           </div>
 
-          {ownGames.length > 0 && (
+          {inbox.invites.length + ownGames.length > 0 && (
             <section aria-labelledby="own-games" className="bv-glass mb-6 w-full max-w-4xl rounded-3xl p-5 sm:p-8">
               <h2 id="own-games" className="mb-4 text-2xl font-semibold">{t.yourGames}</h2>
               <ul className="divide-y divide-[var(--bv-line)]">
+                {inbox.invites.map((invite) => (
+                  <li key={invite.gameId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <strong className="block break-words text-lg">{formatText(t.inviteReceived, { name: invite.name })}</strong>
+                      <span className="text-sm text-[var(--bv-muted)]">{formatDuration(invite.time)} · {t.playedBlack}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => answerInvite(invite, true)} className="bv-button-primary text-sm">{t.accept}</button>
+                      <button type="button" onClick={() => answerInvite(invite, false)} className="bv-button-ghost text-sm">{t.decline}</button>
+                    </div>
+                  </li>
+                ))}
                 {ownGames.map((game) => (
                   <li key={game.gameId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">

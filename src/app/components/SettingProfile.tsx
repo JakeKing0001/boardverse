@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import { settingsUser } from '../../../services/auth';
+import { areEmailAlertsAvailable } from '../../../services/inbox';
 import toast from 'react-hot-toast';
 import { debugLog } from '../../../lib/debug';
 
@@ -26,7 +27,7 @@ const normalizeLanguage = (language?: string | null) => {
  * 
  * This component allows users to:
  * - View and edit personal information (name, username, bio, location, birthdate, avatar).
- * - Configure notification preferences (app, game invites, friend requests).
+ * - Configure notification preferences (app, email, game invites, friend requests).
  * - Adjust privacy settings (profile visibility, online status, play history, friend requests).
  * - Set application preferences (language, theme, color blind mode, text size).
  * 
@@ -51,8 +52,8 @@ export default function ProfileSettings() {
   const [isLoading, setIsLoading] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [activeTab, setActiveTab] = useState('personal');
-  const [avatar, setAvatar] = useState('default_avatar.png'); // Path to default avatar image
   const [profileData, setProfileData] = useState<ProfileData | null>(null);
+  const [hasEmailAlerts, setHasEmailAlerts] = useState(false);
   const {
     user,
     t,
@@ -71,6 +72,7 @@ export default function ProfileSettings() {
     location: string;
     birthdate: string;
     notifications_app: boolean;
+    notifications_email: boolean;
     game_invites: boolean;
     friend_requests: boolean;
     profile_visibility: string;
@@ -89,11 +91,12 @@ export default function ProfileSettings() {
         name: user.full_name || '',
         username: user.username || '',
         email: user.email || '',
-        avatar: user.avatar || 'default_avatar.png',
+        avatar: user.avatar || '',
         bio: user.bio || '',
         location: user.location || '',
         birthdate: user.birthdate || '',
         notifications_app: user.notifications_app || false,
+        notifications_email: user.notifications_email ?? true,
         game_invites: user.game_invites || false,
         friend_requests: user.friend_requests || false,
         profile_visibility: user.profile_visibility || 'public',
@@ -109,6 +112,14 @@ export default function ProfileSettings() {
 
     debugLog('User data set:', user);
   }, [user]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    areEmailAlertsAvailable()
+      .then(setHasEmailAlerts)
+      .catch((error) => console.error('Unable to check the email alerts:', error));
+  }, [userId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -191,6 +202,9 @@ export default function ProfileSettings() {
           case 'notifications.app':
             actualFieldName = 'notifications_app';
             break;
+          case 'notifications.email':
+            actualFieldName = 'notifications_email';
+            break;
           case 'notifications.gameInvites':
             actualFieldName = 'game_invites';
             break;
@@ -243,9 +257,6 @@ export default function ProfileSettings() {
       const reader = new FileReader();
       reader.onload = () => {
         if (reader.result) {
-          setAvatar(reader.result as string);
-
-          // Aggiorna anche profileData con il nuovo avatar
           setProfileData(prev => {
             if (!prev) return null;
             return {
@@ -351,7 +362,7 @@ export default function ProfileSettings() {
                         <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-md">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={profileData?.avatar || avatar}
+                            src={profileData?.avatar || '/default_avatar.png'}
                             alt="Profile avatar"
                             className="w-full h-full object-cover"
                           />
@@ -468,15 +479,16 @@ export default function ProfileSettings() {
                     <h3 className={`text-lg font-medium ${darkMode ? 'text-white' : 'text-green-800'} mb-4`}>{t.notificationPreferences}</h3>
 
                     <div className={`divide-y ${darkMode ? 'divide-slate-700' : 'divide-green-100'}`}>
-                      <div className="py-3 flex items-center justify-between">
+                      <div className="py-3 flex items-center justify-between gap-4">
                         <div>
                           <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.appNotifications}</h4>
                           <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.appNotificationsDesc}</p>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                           <input
                             type="checkbox"
                             name="notifications.app"
+                            aria-label={t.appNotifications}
                             checked={profileData?.notifications_app || false}
                             onChange={handleCheckboxChange}
                             className="sr-only peer"
@@ -485,15 +497,36 @@ export default function ProfileSettings() {
                         </label>
                       </div>
 
-                      <div className="py-3 flex items-center justify-between">
+                      {hasEmailAlerts && (
+                        <div className="py-3 flex items-center justify-between gap-4">
+                          <div>
+                            <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.emailNotifications}</h4>
+                            <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.emailNotificationsDesc}</p>
+                          </div>
+                          <label className="relative inline-flex shrink-0 items-center cursor-pointer">
+                            <input
+                              type="checkbox"
+                              name="notifications.email"
+                              aria-label={t.emailNotifications}
+                              checked={profileData?.notifications_email || false}
+                              onChange={handleCheckboxChange}
+                              className="sr-only peer"
+                            />
+                            <div className={`w-11 h-6 ${darkMode ? 'bg-slate-600 peer-focus:ring-slate-300' : 'bg-gray-200 peer-focus:ring-green-500'} peer-focus:outline-none peer-focus:ring-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${darkMode ? 'peer-checked:bg-slate-900' : 'peer-checked:bg-green-600'}`}></div>
+                          </label>
+                        </div>
+                      )}
+
+                      <div className="py-3 flex items-center justify-between gap-4">
                         <div>
                           <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.gameInvites}</h4>
                           <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.gameInvitesDesc}</p>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                           <input
                             type="checkbox"
                             name="notifications.gameInvites"
+                            aria-label={t.gameInvites}
                             checked={profileData?.game_invites || false}
                             onChange={handleCheckboxChange}
                             className="sr-only peer"
@@ -502,15 +535,16 @@ export default function ProfileSettings() {
                         </label>
                       </div>
 
-                      <div className="py-3 flex items-center justify-between">
+                      <div className="py-3 flex items-center justify-between gap-4">
                         <div>
                           <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.friendRequests}</h4>
                           <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.friendRequestsDesc}</p>
                         </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
+                        <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                           <input
                             type="checkbox"
                             name="notifications.friendRequests"
+                            aria-label={t.friendRequests}
                             checked={profileData?.friend_requests || false}
                             onChange={handleCheckboxChange}
                             className="sr-only peer"
@@ -547,15 +581,16 @@ export default function ProfileSettings() {
                       </div>
 
                       <div className={`${darkMode ? 'divide-slate-700' : 'divide-green-100'} divide-y`}>
-                        <div className="py-3 flex items-center justify-between">
+                        <div className="py-3 flex items-center justify-between gap-4">
                           <div>
                             <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.showOnlineStatus}</h4>
                             <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.showOnlineStatusDesc}</p>
                           </div>
-                          <label className="relative inline-flex items-center cursor-pointer">
+                          <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                             <input
                               type="checkbox"
                               name="privacy.showOnlineStatus"
+                              aria-label={t.showOnlineStatus}
                               checked={profileData?.show_online_status || false}
                               onChange={handleCheckboxChange}
                               className="sr-only peer"
@@ -564,15 +599,16 @@ export default function ProfileSettings() {
                           </label>
                         </div>
 
-                        <div className="py-3 flex items-center justify-between">
+                        <div className="py-3 flex items-center justify-between gap-4">
                           <div>
                             <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.showGameHistory}</h4>
                             <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.showGameHistoryDesc}</p>
                           </div>
-                          <label className="relative inline-flex items-center cursor-pointer">
+                          <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                             <input
                               type="checkbox"
                               name="privacy.showPlayHistory"
+                              aria-label={t.showGameHistory}
                               checked={profileData?.show_play_history || false}
                               onChange={handleCheckboxChange}
                               className="sr-only peer"
@@ -581,15 +617,16 @@ export default function ProfileSettings() {
                           </label>
                         </div>
 
-                        <div className="py-3 flex items-center justify-between">
+                        <div className="py-3 flex items-center justify-between gap-4">
                           <div>
                             <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.allowFriendRequests}</h4>
                             <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.allowFriendRequestsDesc}</p>
                           </div>
-                          <label className="relative inline-flex items-center cursor-pointer">
+                          <label className="relative inline-flex shrink-0 items-center cursor-pointer">
                             <input
                               type="checkbox"
                               name="privacy.allowFriendRequests"
+                              aria-label={t.allowFriendRequests}
                               checked={profileData?.allow_friend_requests || false}
                               onChange={handleCheckboxChange}
                               className="sr-only peer"

@@ -38,11 +38,12 @@ captures, castling, check and the last move receive distinct visual feedback.
 ## Engineering highlights
 
 - **Realtime multiplayer:** create or join private timed rooms and persist moves.
-- **Games refereed by the database:** PL/pgSQL functions check every online move, detect mate, draws and lost time, and update an Elo rating. Clients cannot write results.
+- **Games refereed by the database:** PL/pgSQL functions check every online move, detect mate, draws and lost time, and update an Elo rating for quick, standard or daily games. Clients cannot write results.
 - **Post-game analysis and daily puzzle:** Stockfish marks inaccuracies, mistakes and blunders with the better move; one puzzle a day is shared by every player, with a streak.
 - **Game history:** finished online games are listed under My games and reopen on the board, 2D or 3D, to step through the moves and run the analysis. Row level security limits them to the two players.
 - **Friends, invites and presence:** friend requests, game invites with a chosen time, unread messages and turns to play reach the bell and the chat icon. One `check_in` call per minute records the visit and returns all of it; realtime events trigger it sooner.
-- **Leaderboard and player pages:** Elo ranking over public profiles or among friends. Profile visibility, online status, game history and friend requests follow each player's privacy settings, applied in the database.
+- **Leaderboard and player pages:** one Elo ranking for each kind of game, over public profiles or among friends. Profile visibility, online status, game history and friend requests follow each player's privacy settings, applied in the database.
+- **Email alerts:** a scheduled database job emails players who are away from the site about invites, friend requests, started games and their turns in daily games. It stays off until a mail service is configured.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
 - **Chess engine in the browser:** Stockfish 19 (WebAssembly, 1.8 MB) runs in a Web Worker for the AI opponent and the analysis, with no engine server. Only the worker is allowed to run WebAssembly by the content security policy.
@@ -99,6 +100,22 @@ server-only and must never be committed or prefixed with `NEXT_PUBLIC_`.
 The migrations evolve the project's existing schema. Review them against a
 development database before applying them elsewhere; they are not presented as
 a one-command bootstrap for an unrelated project.
+
+### Email alerts
+
+The database sends the alerts through [Brevo](https://www.brevo.com). To turn
+them on, add two secrets to the Supabase vault:
+
+| Name | Value |
+| --- | --- |
+| `brevo_api_key` | an API key created in Brevo |
+| `email_sender` | the sender address verified in Brevo |
+
+Until both exist nothing is sent and the settings page hides the email switch.
+Brevo blocks API calls from IP addresses it has not seen before once a key has
+been in use for a while, and the address of a Supabase project can change: see
+"Authorized IPs" in the Brevo security settings if emails stop. The links in the
+emails point to the address in `private.email_alert_message`.
 
 ## Quality checks
 

@@ -9,8 +9,13 @@ const RANKED = [
 ];
 const PLAYER = {
   id: 2, username: 'bruno', fullName: null, avatar: null, bio: 'Gioco la Siciliana', location: 'Torino',
-  createdAt: '2025-03-01T10:00:00Z', online: false, lastSeen: '2026-12-20T18:30:00Z', rating: 1216,
-  wins: 1, losses: 0, draws: 2, position: 1, relation: 'none',
+  createdAt: '2025-03-01T10:00:00Z', online: false, lastSeen: '2026-12-20T18:30:00Z',
+  ratings: [
+    { category: 'quick', rating: 1200, games: 0, position: null, total: 4 },
+    { category: 'standard', rating: 1216, games: 3, position: 1, total: 2 },
+    { category: 'daily', rating: 1184, games: 1, position: 3, total: 3 },
+  ],
+  wins: 1, losses: 0, draws: 2, relation: 'none',
   games: [{ id: GAME_ID, opponentId: null, opponentName: null, playedWhite: true, result: 'win', ratingChange: 16, time: 600, playedAt: '2026-12-20T18:30:00Z' }],
 };
 
@@ -117,8 +122,8 @@ test('la classifica mostra posizioni e la propria riga, anche solo tra amici', a
     path: '/leaderboard',
     rpc: {
       get_leaderboard: (body) => {
-        asked.push(body.only_friends);
-        return body.only_friends
+        asked.push(body);
+        return body.only_friends || body.game_category === 'daily'
           ? { total: 0, players: [], me: null, hasPlayed: false }
           : { total: 2, players: RANKED, me: RANKED[1], hasPlayed: true };
       },
@@ -130,9 +135,18 @@ test('la classifica mostra posizioni e la propria riga, anche solo tra amici', a
   await expect(rows.nth(2)).toHaveAttribute('aria-current', 'true');
   await expect(rows.nth(1).getByRole('link', { name: 'bruno' })).toHaveAttribute('href', '/player/2');
 
-  await page.getByRole('button', { name: 'Amici', exact: true }).click();
-  await expect(page.getByText('Entri in classifica quando finisci la tua prima partita online.')).toBeVisible();
-  expect(asked.at(-1)).toBe(true);
+  expect(asked.at(-1)).toEqual({ game_category: 'standard', only_friends: false });
+
+  await page.getByRole('button', { name: 'Quotidiano' }).click();
+  await expect(page.getByText('Partite da un giorno in su.')).toBeVisible();
+  await expect(page.getByText('Entri in questa classifica quando finisci una partita di questo tipo.')).toBeVisible();
+  expect(asked.at(-1)).toEqual({ game_category: 'daily', only_friends: false });
+
+  await page.getByRole('button', { name: 'Veloce' }).click();
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('checkbox', { name: 'Solo tra amici' }).check();
+  await expect(rows).toHaveCount(0);
+  expect(asked.at(-1)).toEqual({ game_category: 'quick', only_friends: true });
 });
 
 test('chi non ha un profilo pubblico sa perché manca dalla classifica', async ({ page }) => {
@@ -158,6 +172,7 @@ test('il profilo di un giocatore mostra partite e richiesta di amicizia', async 
   await expect(page.getByRole('heading', { name: 'bruno' })).toBeVisible();
   await expect(page.getByText('Gioco la Siciliana')).toBeVisible();
   await expect(page.getByText(/Ultimo accesso: 20 dic 2026/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Posizione in classifica, Quotidiano: 3/3' })).toHaveAttribute('href', '/leaderboard?category=daily');
   await expect(page.getByRole('listitem').filter({ hasText: 'Vittoria · Profilo privato +16' })).toBeVisible();
   await page.getByRole('button', { name: "Chiedi l'amicizia" }).click();
   await expect(page.getByText("Hai già chiesto l'amicizia.")).toBeVisible();
@@ -181,4 +196,46 @@ test('dalla pagina online si torna alle proprie partite aperte', async ({ page }
   await expect(own.getByText('Tocca a te · 10 min')).toBeVisible();
   await expect(own.getByText('In attesa di un avversario · 5 min')).toBeVisible();
   await expect(own.getByRole('link', { name: 'Apri' }).first()).toHaveAttribute('href', `/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
+});
+
+test('un invito si accetta anche dalla pagina online', async ({ page }) => {
+  await page.route('**/api/games?*', (route) => route.fulfill({ json: { games: [], nextCursor: null } }));
+  const answers: unknown[] = [];
+  await openOnlineGame(page, {
+    path: '/online',
+    playAs: 'black',
+    inbox: { invites: [{ gameId: GAME_ID, name: 'bruno', time: 600 }] },
+    rpc: { answer_game_invite: (body) => { answers.push(body); } },
+  });
+  const own = page.getByRole('region', { name: 'Le tue partite aperte' });
+  await expect(own.getByText('bruno ti invita a giocare')).toBeVisible();
+  await own.getByRole('button', { name: 'Accetta' }).click();
+  await expect(page).toHaveURL(new RegExp(`gameId=${GAME_ID}`));
+  expect(answers).toEqual([{ target_game_id: GAME_ID, accept: true }]);
+});
+
+test('gli avvisi via email si vedono solo se il servizio di posta è attivo', async ({ page }) => {
+  let isAvailable = false;
+  let saved: Record<string, unknown> | undefined;
+  await page.route('**/api/settings', (route) => {
+    saved = route.request().postDataJSON();
+    return route.fulfill({ json: { message: 'ok', user: { ...ME, notifications_email: saved?.notifications_email } } });
+  });
+  await openOnlineGame(page, { path: '/settingsProfile', rpc: { email_alerts_available: () => isAvailable } });
+  const emailSwitch = page.getByRole('checkbox', { name: 'Avvisi via email' });
+  const openNotifications = () => page.getByRole('button', { name: 'Notifiche', exact: true }).last().click();
+  await openNotifications();
+  await expect(page.getByRole('heading', { name: 'Inviti di gioco' })).toBeVisible();
+  await expect(page.getByText('Avvisi via email')).toHaveCount(0);
+
+  isAvailable = true;
+  await page.reload();
+  await openNotifications();
+  await expect(page.getByText('Avvisi via email')).toBeVisible();
+  await expect(emailSwitch).toBeChecked();
+  await emailSwitch.uncheck({ force: true });
+  await page.getByRole('button', { name: 'Salva modifiche' }).click();
+  await expect.poll(() => saved?.notifications_email).toBe(false);
+  // Senza una foto propria non si salva il percorso di quella predefinita.
+  expect(saved?.avatar).toBe('');
 });

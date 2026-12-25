@@ -1,3 +1,5 @@
+import type { TimeCategory } from '../lib/timeCategory';
+
 export type GameStatus = 'waiting' | 'playing' | 'complete';
 export type GameResult = 'white' | 'black' | 'draw' | null;
 
@@ -84,8 +86,9 @@ export interface UserProfile {
   language?: string | null;
   theme?: string | null;
   last_seen?: string | null;
-  rating?: number;
+  ratings?: Record<TimeCategory, number>;
   notifications_app?: boolean;
+  notifications_email?: boolean;
   game_invites?: boolean;
   friend_requests?: boolean;
   profile_visibility?: string;

@@ -18,3 +18,10 @@ export const checkIn = async (): Promise<Inbox> => {
   if (error) throw error;
   return data as Inbox;
 };
+
+/** Falso finché nel database non c'è la chiave del servizio di posta. */
+export const areEmailAlertsAvailable = async (): Promise<boolean> => {
+  const { data, error } = await supabase.rpc('email_alerts_available');
+  if (error) throw error;
+  return data === true;
+};
