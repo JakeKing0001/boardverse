@@ -239,3 +239,78 @@ test('gli avvisi via email si vedono solo se il servizio di posta è attivo', as
   // Senza una foto propria non si salva il percorso di quella predefinita.
   expect(saved?.avatar).toBe('');
 });
+
+test('la chat si apre sull’ultimo messaggio e dice il giorno', async ({ page }) => {
+  await openOnlineGame(page, { path: '/friends', inbox: { friends: [FRIEND] }, tables: FRIENDSHIPS });
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { conversations: [] } }));
+  await page.route(/\/api\/messages/, (route) => route.fulfill({
+    json: {
+      messages: Array.from({ length: 40 }, (_, index) => ({
+        id: index + 1, sender_id: OPPONENT.id, receiver_id: ME.id, text: { content: `messaggio ${index + 1}` }, sent_at: '2025-03-01T10:00:00Z',
+      })),
+      nextCursor: null,
+    },
+  }));
+  await page.getByRole('button', { name: 'Chat amici' }).click();
+  await page.getByRole('dialog', { name: 'Chat amici' }).getByRole('button', { name: /bruno/ }).click();
+  const chat = page.getByRole('dialog', { name: 'bruno' });
+  await expect(chat.getByText('messaggio 40')).toBeInViewport();
+  await expect(chat.getByText('messaggio 1', { exact: true })).not.toBeInViewport();
+  await expect(chat.getByText(/1 mar/).last()).toBeVisible();
+});
+
+test('un nome utente già preso si spiega e una foto grande si riduce da sola', async ({ page }) => {
+  let saved: Record<string, unknown> | undefined;
+  await page.route('**/api/settings', (route) => {
+    saved = route.request().postDataJSON();
+    return route.fulfill({ status: 409, json: { error: 'username_taken' } });
+  });
+  await openOnlineGame(page, { path: '/settingsProfile' });
+  await expect(page.getByLabel('Nome utente')).toHaveValue(ME.username);
+
+  const picker = page.getByRole('main').locator('input[type=file]');
+  await picker.setInputFiles({ name: 'finta.png', mimeType: 'image/png', buffer: Buffer.from('testo') });
+  await expect(page.getByText('Questo file non si apre come immagine.')).toBeVisible();
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1_600;
+    canvas.height = 900;
+    canvas.getContext('2d')!.fillRect(0, 0, 1_600, 900);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await picker.setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') });
+  const preview = page.getByRole('main').locator('form img');
+  await expect(preview).toHaveAttribute('src', /^data:image\/jpeg/);
+  expect(await preview.evaluate(async (image: HTMLImageElement) => {
+    const file = Object.assign(new Image(), { src: image.src });
+    await file.decode();
+    return [file.naturalWidth, file.naturalHeight];
+  })).toEqual([256, 256]);
+
+  await page.getByRole('button', { name: 'Salva modifiche' }).click();
+  await expect(page.getByText('Questo nome utente è già in uso.')).toBeVisible();
+  expect(String(saved?.avatar)).toMatch(/^data:image\/jpeg/);
+});
+
+test('un messaggio inviato mentre la chat si carica non sparisce', async ({ page }) => {
+  await openOnlineGame(page, { path: '/friends', inbox: { friends: [FRIEND] }, tables: FRIENDSHIPS });
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { conversations: [] } }));
+  const message = (id: number, content: string) => ({ id, sender_id: ME.id, receiver_id: OPPONENT.id, text: { content }, sent_at: '2026-12-24T10:00:00Z' });
+  let answerList = () => {};
+  const isListReleased = new Promise<void>((resolve) => { answerList = resolve; });
+  await page.route(/\/api\/messages/, async (route) => {
+    if (route.request().method() === 'POST') return route.fulfill({ status: 201, json: message(2, 'arrivo') });
+    // La risposta è stata preparata prima dell'invio.
+    await isListReleased;
+    return route.fulfill({ json: { messages: [message(1, 'ci sei?')], nextCursor: null } });
+  });
+  await page.getByRole('button', { name: 'Chat amici' }).click();
+  await page.getByRole('dialog', { name: 'Chat amici' }).getByRole('button', { name: /bruno/ }).click();
+  const chat = page.getByRole('dialog', { name: 'bruno' });
+  await chat.getByRole('textbox').fill('arrivo');
+  await chat.getByRole('textbox').press('Enter');
+  await expect(chat.getByText('arrivo')).toBeVisible();
+  answerList();
+  await expect(chat.getByText('ci sei?')).toBeVisible();
+  await expect(chat.getByText('arrivo')).toBeVisible();
+});

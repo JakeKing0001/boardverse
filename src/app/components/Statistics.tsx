@@ -415,7 +415,7 @@ function ErrorState({ message, darkMode }: { message: string; darkMode: boolean 
 
 function StatisticsSkeleton({ darkMode }: { darkMode: boolean }) {
   return (
-    <div className="space-y-6" aria-label="Caricamento statistiche">
+    <div className="space-y-6" aria-busy="true">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
           <div key={index} className={`h-36 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-[var(--bv-line)] bg-white'}`} />

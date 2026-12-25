@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import Avatar from './Avatar';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 
@@ -56,12 +57,7 @@ export default function ProfilePage() {
       <main className="bv-page-with-nav">
         <div className="bv-shell max-w-3xl py-10 sm:py-14">
           <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={user.avatar || '/default_avatar.png'}
-              alt=""
-              className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover"
-            />
+            <Avatar src={user.avatar} size={112} className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover" />
             <div className="min-w-0">
               <h1 className="bv-page-title break-words">{user.username}</h1>
               {user.full_name && <p className="mt-1 text-lg text-[var(--bv-muted)]">{user.full_name}</p>}

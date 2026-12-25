@@ -9,6 +9,7 @@ const LANGUAGES = new Set(['it', 'en', 'es', 'fr', 'de']);
 const THEMES = new Set(['light', 'dark']);
 const VISIBILITIES = new Set(['public', 'friends', 'private']);
 const TEXT_SIZES = new Set(['small', 'medium', 'large']);
+const PICTURE = /^data:image\/(?:jpeg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/;
 
 const optionalText = (
   value: unknown,
@@ -29,6 +30,8 @@ export const POST = async (req: Request) => {
     const fullName = optionalText(body.name, 100);
     const username = optionalText(body.username, 40);
     const avatar = optionalText(body.avatar, 250_000);
+    // Un indirizzo del sito e non una foto: vuol dire che è rimasta quella.
+    const isSameAvatar = Boolean(avatar?.startsWith('/'));
     const bio = optionalText(body.bio, 500);
     const location = optionalText(body.location, 100);
     const birthdate = optionalText(body.birthdate, 10);
@@ -39,6 +42,7 @@ export const POST = async (req: Request) => {
       || username === undefined
       || !username
       || avatar === undefined
+      || (avatar !== null && !isSameAvatar && !PICTURE.test(avatar))
       || bio === undefined
       || location === undefined
       || birthdate === undefined
@@ -84,7 +88,7 @@ export const POST = async (req: Request) => {
       .update({
         full_name: fullName,
         username,
-        avatar,
+        ...(isSameAvatar ? {} : { avatar }),
         bio,
         location,
         birthdate,
@@ -127,6 +131,9 @@ export const POST = async (req: Request) => {
       .maybeSingle();
 
     if (error) {
+      if (error.code === '23505') {
+        return NextResponse.json({ error: 'username_taken' }, { status: 409 });
+      }
       console.error('Profile settings update error:', error.message);
       return NextResponse.json(
         { error: 'Unable to update profile settings' },

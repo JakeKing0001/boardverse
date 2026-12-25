@@ -260,3 +260,23 @@ test("la lista online mostra le partite in attesa con il nome di chi le ha creat
   await expect(page.getByText('bruno (1216) · 5 min')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Le mie partite' })).toHaveAttribute('href', '/games');
 });
+
+test('la mossa arrivata mentre la rete era caduta si vede quando torna', async ({ page }) => {
+  const backend = await openOnlineGame(page, { moves: ['e2e4'] });
+  await expect(page.locator('#e4 img')).toBeVisible();
+  backend.moves.push(uciToRow('e7e5', 1, Date.now()));
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+  await expect(page.locator('#e5 img')).toBeVisible();
+});
+
+test('creando una partita un campo del tempo svuotato vale zero', async ({ page }) => {
+  await page.route('**/api/games?*', (route) => route.fulfill({ json: { games: [], nextCursor: null } }));
+  await openOnlineGame(page, { path: '/online' });
+  await page.getByRole('button', { name: 'Crea partita' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Tempo per giocatore: 10 min')).toBeVisible();
+  await dialog.getByLabel('Minuti').fill('');
+  await dialog.getByLabel('Giorni').fill('2');
+  await expect(dialog.getByText('Modalità: Quotidiano')).toBeVisible();
+  await expect(dialog).not.toContainText('NaN');
+});

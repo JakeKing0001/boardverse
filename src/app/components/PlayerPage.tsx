@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { sendFriendRequest } from '../../../services/friends';
 import { getPlayerProfile, type PlayerGame, type PlayerProfile } from '../../../services/players';
 import { formatDuration } from '../../lib/formatText';
+import Avatar from './Avatar';
 import InviteDialog from './InviteDialog';
 import NavBar from './NavBar';
 import { useNotifications } from './Notifications';
@@ -98,12 +99,7 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
     return (
       <>
         <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={profile.avatar || '/default_avatar.png'}
-            alt=""
-            className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover"
-          />
+          <Avatar src={profile.avatar} size={112} className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover" />
           <div className="min-w-0">
             <h1 className="bv-page-title break-words">{profile.username}</h1>
             {profile.fullName && <p className="mt-1 text-lg text-[var(--bv-muted)]">{profile.fullName}</p>}

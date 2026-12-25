@@ -7,6 +7,7 @@ import { getFinishedGames } from '../../../services/games';
 import { formatDuration } from '../../lib/formatText';
 import { describeOutcome } from '../../lib/outcomeText';
 import type { GameCursor, GameSummary } from '../../types/domain';
+import Avatar from './Avatar';
 import NavBar from './NavBar';
 import { chessboardUrl } from './OnlineGamePanel';
 import { usePieceContext } from './PieceContext';
@@ -51,8 +52,7 @@ export default function MyGames() {
     return (
       <li key={game.id}>
         <Link href={chessboardUrl(game)} className="flex items-center gap-3 px-4 py-4 hover:bg-[var(--bv-surface-muted)] sm:px-5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={opponent?.avatar || '/default_avatar.png'} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+          <Avatar src={opponent?.avatar} size={44} className="h-11 w-11 shrink-0 rounded-full object-cover" />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-baseline gap-x-2">
               <strong className="truncate text-lg">{opponentName}</strong>

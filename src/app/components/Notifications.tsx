@@ -19,6 +19,7 @@ import { checkIn, type Inbox } from '../../../services/inbox';
 import { formatDuration, formatText } from '../../lib/formatText';
 import { chessboardUrl } from './OnlineGamePanel';
 import { usePieceContext } from './PieceContext';
+import { onReturn } from '../../lib/onReturn';
 
 /** Chi non si fa sentire per due minuti risulta assente: un minuto lascia margine. */
 const CHECK_IN_MS = 60_000;
@@ -52,6 +53,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [inbox, setInbox] = useState<Inbox>(EMPTY_INBOX);
+  const previousInbox = useRef<Inbox>(EMPTY_INBOX);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const userId = user?.id;
   const wantsApp = user?.notifications_app ?? true;
@@ -73,10 +75,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     void refreshInbox();
     const refresh = () => { void refreshInbox(); };
     const interval = setInterval(refresh, CHECK_IN_MS);
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') refresh();
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
+    const stopWatching = onReturn(refresh);
 
     const listen = (event: 'INSERT' | 'UPDATE', table: string, column: string) => (
       { event, schema: 'public', table, filter: `${column}=eq.${userId}` } as const
@@ -89,11 +88,21 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', listen('INSERT', 'friend_requests', 'receiver_id') as never, refresh)
       .on('postgres_changes', listen('INSERT', 'friendships', 'friend_id') as never, refresh)
       .on('postgres_changes', listen('INSERT', 'messages', 'receiver_id') as never, refresh)
-      .subscribe();
+      // Arrivano solo le mosse delle proprie partite; quelle sulla scacchiera aperta si vedono già lì.
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_moves' }, ({ new: move }) => {
+        if (!isOpenGame(move.game_id)) refresh();
+      })
+      // Di una partita annullata arriva solo l'id: interessa se era un invito.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'games' }, ({ old: game }) => {
+        if (previousInbox.current.invites.some(({ gameId }) => gameId === game.id)) refresh();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') refresh();
+      });
 
     return () => {
       clearInterval(interval);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      stopWatching();
       void supabase.removeChannel(channel);
       setInbox(EMPTY_INBOX);
       setIsChatOpen(false);
@@ -143,8 +152,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     lastSocialKey.current = key;
   }, [friends, inbox, refreshSocial, requests]);
 
+  // Lasciata la scacchiera, il turno di quella partita torna a contare nella campanella.
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current === '/chessboard' && pathname !== '/chessboard') void refreshInbox();
+    previousPath.current = pathname;
+  }, [pathname, refreshInbox]);
+
   // Il primo riepilogo riempie solo le icone, gli avvisi partono dalle novità successive.
-  const previousInbox = useRef<Inbox>(EMPTY_INBOX);
   useEffect(() => {
     const before = previousInbox.current;
     previousInbox.current = inbox;

@@ -30,6 +30,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
+import Avatar from './Avatar';
 import FriendsChatModal from './FriendsChatModal';
 import NotificationBell, { CountBadge } from './NotificationBell';
 import { useNotifications } from './Notifications';
@@ -79,13 +80,13 @@ export default function NavBar({ current = 0 }: { current?: number }) {
   return (
     <Disclosure
       as="nav"
-      aria-label="Navigazione principale"
+      aria-label={t.mainNavigation}
       className="relative mx-auto max-w-[74rem] px-2 sm:px-3"
     >
       <div className="relative flex h-16 items-center gap-2">
         <DisclosureButton
           className="group grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[var(--bv-text)] transition-colors hover:bg-[var(--bv-surface-muted)] sm:hidden"
-          aria-label="Apri menu principale"
+          aria-label={t.openMenu}
         >
           <Menu aria-hidden="true" className="h-5 w-5 group-data-[open]:hidden" />
           <X aria-hidden="true" className="hidden h-5 w-5 group-data-[open]:block" />
@@ -168,13 +169,7 @@ export default function NavBar({ current = 0 }: { current?: number }) {
           <HeadlessMenu as="div" className="relative">
             <MenuButton className="flex h-11 items-center gap-1 rounded-xl border border-[var(--bv-line)] p-1 pr-2 text-[var(--bv-text)] transition-colors hover:border-[var(--bv-line-strong)]">
               {isLoggedIn ? (
-                <Image
-                  alt=""
-                  src={user?.avatar || '/default_avatar.png'}
-                  width={40}
-                  height={40}
-                  className="h-9 w-9 rounded-md object-cover"
-                />
+                <Avatar src={user?.avatar} size={36} className="h-9 w-9 rounded-md object-cover" />
               ) : (
                 <Settings aria-hidden="true" className="ml-1.5 h-5 w-5 text-[var(--bv-muted)]" />
               )}

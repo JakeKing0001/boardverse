@@ -10,6 +10,7 @@ import { supabase } from "../../../lib/supabase";
 import { cancelWaitingGame, getGame } from "../../../services/games";
 import { formatText } from "../../lib/formatText";
 import type { GameSummary } from "../../types/domain";
+import { onReturn } from "../../lib/onReturn";
 
 
 /**
@@ -70,16 +71,14 @@ function ChessboardPageContent() {
             setGame(payload.new as GameSummary);
           }
         )
-        .subscribe();
-
-      // Con il telefono in standby il canale realtime può perdere aggiornamenti.
-      const handleVisibility = () => {
-        if (document.visibilityState === "visible") void refreshGame();
-      };
-      document.addEventListener("visibilitychange", handleVisibility);
+        // Vale anche quando il canale si ricollega dopo una caduta di rete.
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") void refreshGame();
+        });
+      const stopWatching = onReturn(refreshGame);
 
       return () => {
-        document.removeEventListener("visibilitychange", handleVisibility);
+        stopWatching();
         supabase.removeChannel(channel);
       };
     }

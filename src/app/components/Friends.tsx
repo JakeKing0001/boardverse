@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { removeFriendship, sendFriendRequest } from "../../../services/friends";
 import type { FriendProfile, UserProfile } from "../../types/domain";
+import Avatar from "./Avatar";
 import InviteDialog from "./InviteDialog";
 import NavBar from "./NavBar";
 import { useNotifications } from "./Notifications";
@@ -84,8 +85,7 @@ export default function FriendsPage() {
 
   const renderPerson = (profileId: number, name: string | undefined, avatar: string | undefined, note: React.ReactNode) => (
     <div className="flex min-w-0 items-center gap-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={avatar || "/default_avatar.png"} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+      <Avatar src={avatar} size={48} className="h-12 w-12 shrink-0 rounded-full object-cover" />
       <div className="min-w-0">
         <Link href={`/player/${profileId}`} className="block truncate text-lg font-bold underline-offset-4 hover:underline">
           {name}

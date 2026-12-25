@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import Avatar from "./Avatar";
 import { usePieceContext } from "./PieceContext";
 
 export default function SideBar() {
@@ -36,7 +37,7 @@ export default function SideBar() {
                     isOpen ? "pointer-events-none opacity-0" : "opacity-100"
                 }`}
             >
-                <span className="sr-only">Apri navigazione</span>
+                <span className="sr-only">{t.openMenu}</span>
                 <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
 
@@ -45,7 +46,7 @@ export default function SideBar() {
                 className={`bv-glass-strong fixed inset-y-3 left-3 z-[70] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col rounded-2xl p-3 text-[var(--bv-text)] transition-transform duration-300 sm:inset-y-4 sm:left-4 ${
                     isOpen ? "translate-x-0" : "-translate-x-[calc(100%+2rem)]"
                 }`}
-                aria-label="Navigazione partita"
+                aria-label={t.menu}
             >
                 <div className="flex items-center justify-between px-2 py-2">
                     <div>
@@ -55,13 +56,13 @@ export default function SideBar() {
                         type="button"
                         onClick={() => setIsOpen(false)}
                         className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--bv-line)] text-[var(--bv-muted)] hover:text-[var(--bv-text)]"
-                        aria-label="Chiudi navigazione"
+                        aria-label={t.closeMenu}
                     >
                         <X aria-hidden="true" className="h-5 w-5" />
                     </button>
                 </div>
 
-                <nav className="mt-5 flex-1" aria-label="Collegamenti partita">
+                <nav className="mt-5 flex-1" aria-label={t.mainNavigation}>
                     <ul className="space-y-1">
                         {menuItems.map((item) => {
                             const Icon = item.icon;
@@ -93,12 +94,7 @@ export default function SideBar() {
 
                     {user && (
                         <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bv-line)] p-3">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={user.avatar || "/default_avatar.png"}
-                                alt=""
-                                className="h-10 w-10 rounded-xl object-cover"
-                            />
+                            <Avatar src={user.avatar} size={40} className="h-10 w-10 rounded-xl object-cover" />
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-black">{user.username}</p>
                                 <p className="text-xs text-[var(--bv-muted)]">Online</p>
@@ -112,7 +108,7 @@ export default function SideBar() {
             {isOpen && (
                 <button
                     type="button"
-                    aria-label="Chiudi navigazione"
+                    aria-label={t.closeMenu}
                     className="bv-modal-backdrop fixed inset-0 z-[60] cursor-default"
                     onClick={() => setIsOpen(false)}
                 />

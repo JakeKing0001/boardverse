@@ -7,6 +7,7 @@ import {
   setMessages,
 } from "../../../services/messages";
 import { Search, ChevronLeft, Send, X } from "lucide-react";
+import Avatar from "./Avatar";
 import { useNotifications } from "./Notifications";
 import { usePieceContext } from "./PieceContext";
 import { supabase } from "../../../lib/supabase";
@@ -16,6 +17,7 @@ import type {
   MessageCursor,
   UserProfile,
 } from "../../types/domain";
+import { onReturn } from '../../lib/onReturn';
 
 type Message = { id: number | string; text: string; time: string; sender: "me" | "them" };
 type StoredMessageRow = Omit<ChatMessage, 'text' | 'sent_at' | 'unread'> & {
@@ -44,7 +46,19 @@ const extractMessageText = (value: unknown): string => {
   return '';
 };
 
-const mapStoredMessages = (row: StoredMessageRow, currentUserId: number): Message[] => {
+/** L'ora per i messaggi di oggi, anche il giorno per gli altri. */
+const formatSentAt = (sentAt: string | null | undefined, language: string): string => {
+  if (!sentAt) return '';
+  const date = new Date(sentAt);
+  const isToday = date.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(language, {
+    ...(isToday ? {} : { day: 'numeric', month: 'short' }),
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+};
+
+const mapStoredMessages = (row: StoredMessageRow, currentUserId: number, language: string): Message[] => {
   if (Array.isArray(row.text)) {
     return row.text.flatMap((entry, index) => {
       const text = extractMessageText(entry);
@@ -53,9 +67,7 @@ const mapStoredMessages = (row: StoredMessageRow, currentUserId: number): Messag
       return [{
         id: typeof record.id === 'number' ? record.id : `${row.id}-${index}`,
         text,
-        time: typeof record.time === 'string'
-          ? new Date(record.time).toLocaleTimeString()
-          : row.sent_at ? new Date(row.sent_at).toLocaleTimeString() : '',
+        time: formatSentAt(typeof record.time === 'string' ? record.time : row.sent_at, language),
         sender: Number(record.sender_id ?? row.sender_id) === currentUserId ? 'me' as const : 'them' as const,
       }];
     });
@@ -66,7 +78,7 @@ const mapStoredMessages = (row: StoredMessageRow, currentUserId: number): Messag
   return [{
     id: row.id,
     text,
-    time: row.sent_at ? new Date(row.sent_at).toLocaleTimeString() : '',
+    time: formatSentAt(row.sent_at, language),
     sender: row.sender_id === currentUserId ? 'me' : 'them',
   }];
 };
@@ -111,7 +123,7 @@ export default function FriendsChatModal({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(null);
-  const { user, friends, allUsers } = usePieceContext();
+  const { user, friends, allUsers, language } = usePieceContext();
   const { inbox, refreshInbox } = useNotifications();
   const [users, setUsers] = useState<User[]>([]);
   const dialogTitleId = useId();
@@ -132,13 +144,13 @@ export default function FriendsChatModal({
         setUsers((previous) => previous.map((chat) => chat.id === openFriendId ? { ...chat, unread: 0 } : chat));
         return refreshInbox();
       })
-      .catch(() => setLoadError('I messaggi sono aperti, ma lo stato di lettura non è stato aggiornato.'));
+      .catch((error) => console.error('Unable to mark the messages as read:', error));
   }, [inbox.unread, openFriendId, refreshInbox]);
 
   const mergeStoredMessage = useCallback((row: StoredMessageRow) => {
     if (!user) return;
     const otherId = row.sender_id === user.id ? row.receiver_id : row.sender_id;
-    const messages = mapStoredMessages(row, user.id);
+    const messages = mapStoredMessages(row, user.id, language);
     if (messages.length === 0) return;
 
     const merge = (chat: User): User => {
@@ -161,7 +173,24 @@ export default function FriendsChatModal({
 
     setUsers((previous) => previous.map((chat) => chat.id === otherId ? merge(chat) : chat));
     setActiveChat((previous) => previous?.id === otherId ? merge(previous) : previous);
-  }, [user]);
+  }, [language, user]);
+
+  // Dopo una caduta di rete si recuperano i messaggi arrivati nel frattempo.
+  const catchUp = useCallback(() => {
+    const friendId = activeChatRef.current?.id;
+    if (!friendId) return;
+    getMessages(friendId)
+      .then((page) => page.messages.forEach(mergeStoredMessage))
+      .catch((error) => console.error('Unable to catch up with the messages:', error));
+  }, [mergeStoredMessage]);
+
+  // La conversazione si apre sull'ultimo messaggio e lo segue.
+  const messagesRef = React.useRef<HTMLDivElement>(null);
+  const lastMessageId = activeChat?.messages.at(-1)?.id;
+  useEffect(() => {
+    const list = messagesRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [activeChat?.id, lastMessageId, show]);
 
   // sottoscrizione “split” in entrata e in uscita
   useEffect(() => {
@@ -185,12 +214,16 @@ export default function FriendsChatModal({
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `sender_id=eq.${user.id}` },
         handleInsert
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') catchUp();
+      });
+    const stopWatching = onReturn(catchUp);
 
     return () => {
+      stopWatching();
       supabase.removeChannel(channel);
     };
-  }, [mergeStoredMessage, user]);
+  }, [catchUp, mergeStoredMessage, user]);
 
   useEffect(() => {
     if (!show || !user) return;
@@ -245,12 +278,7 @@ export default function FriendsChatModal({
                 ? {
                     ...chatUser,
                     lastMessage: summary.last_message ?? '',
-                    time: summary.last_sent_at
-                      ? new Date(summary.last_sent_at).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
-                      : '',
+                    time: formatSentAt(summary.last_sent_at, language),
                     lastSentAt: summary.last_sent_at,
                     unread: Number(summary.unread_count) || 0,
                   }
@@ -265,14 +293,14 @@ export default function FriendsChatModal({
       })
       .catch(() => {
         if (!cancelled) {
-          setLoadError('Le conversazioni non sono disponibili in questo momento.');
+          setLoadError(t.chatLoadError);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user, friends, allUsers, show]);
+  }, [user, friends, allUsers, show, language, t.chatLoadError]);
 
   useEffect(() => {
     if (!show) return;
@@ -285,45 +313,36 @@ export default function FriendsChatModal({
     return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose, show]);
 
-  const refreshChatMessages = async (userId: number) => {
+  const refreshChatMessages = async (userId: number, shownMessages: Message[]) => {
     if (!user) return;
     setIsLoadingMessages(true);
     try {
       setLoadError(null);
       const page = await getMessages(userId);
       const mappedMessages: Message[] = page.messages.flatMap(
-        (message: StoredMessageRow) => mapStoredMessages(message, user.id),
+        (message: StoredMessageRow) => mapStoredMessages(message, user.id, language),
       );
       const lastMessage = mappedMessages[mappedMessages.length - 1];
       const lastStoredMessage = page.messages[page.messages.length - 1];
+      const known = new Set([...shownMessages, ...mappedMessages].map(({ id }) => id));
+      const fill = (chat: User): User => {
+        // Un messaggio arrivato durante il caricamento può mancare dalla risposta.
+        const arrived = chat.messages.filter(({ id }) => !known.has(id));
+        if (arrived.length > 0) return { ...chat, messages: [...mappedMessages, ...arrived] };
+        return {
+          ...chat,
+          messages: mappedMessages,
+          lastMessage: lastMessage?.text ?? chat.lastMessage,
+          time: lastMessage?.time ?? chat.time,
+          lastSentAt: lastStoredMessage?.sent_at ?? chat.lastSentAt,
+        };
+      };
 
       setMessageCursor(page.nextCursor);
-      setUsers((previous) =>
-        previous.map((chat) =>
-          chat.id === userId
-            ? {
-                ...chat,
-                messages: mappedMessages,
-                lastMessage: lastMessage?.text ?? chat.lastMessage,
-                time: lastMessage?.time ?? chat.time,
-                lastSentAt: lastStoredMessage?.sent_at ?? chat.lastSentAt,
-              }
-            : chat,
-        ),
-      );
-      setActiveChat((previous) =>
-        previous?.id === userId
-          ? {
-              ...previous,
-              messages: mappedMessages,
-              lastMessage: lastMessage?.text ?? previous.lastMessage,
-              time: lastMessage?.time ?? previous.time,
-              lastSentAt: lastStoredMessage?.sent_at ?? previous.lastSentAt,
-            }
-          : previous,
-      );
+      setUsers((previous) => previous.map((chat) => chat.id === userId ? fill(chat) : chat));
+      setActiveChat((previous) => previous?.id === userId ? fill(previous) : previous);
     } catch {
-      setLoadError('Non è stato possibile caricare i messaggi.');
+      setLoadError(t.chatLoadError);
     } finally {
       setIsLoadingMessages(false);
     }
@@ -335,7 +354,7 @@ export default function FriendsChatModal({
     try {
       const page = await getMessages(activeChat.id, messageCursor);
       const olderMessages = page.messages.flatMap((message: StoredMessageRow) =>
-        mapStoredMessages(message, user.id),
+        mapStoredMessages(message, user.id, language),
       );
       setActiveChat((previous) =>
         previous
@@ -353,7 +372,7 @@ export default function FriendsChatModal({
       );
       setMessageCursor(page.nextCursor);
     } catch {
-      setLoadError('Non è stato possibile caricare i messaggi precedenti.');
+      setLoadError(t.chatLoadError);
     } finally {
       setIsLoadingMessages(false);
     }
@@ -365,7 +384,7 @@ export default function FriendsChatModal({
     const chatUser = users.find((candidate) => candidate.id === userId);
     setActiveChat(chatUser || null);
     setMessageCursor(null);
-    void refreshChatMessages(userId);
+    void refreshChatMessages(userId, chatUser?.messages ?? []);
   };
 
   const handleBackToList = () => {
@@ -388,7 +407,7 @@ export default function FriendsChatModal({
       mergeStoredMessage(storedMessage);
     } catch {
       setNewMessage(messageText);
-      setSendError('Invio non riuscito. Riprova.');
+      setSendError(t.messageSendError);
     } finally {
       setIsSending(false);
     }
@@ -458,8 +477,7 @@ export default function FriendsChatModal({
                 className="flex w-full items-center border-b border-black/5 p-3 text-left transition hover:bg-emerald-500/10 dark:border-white/10"
                 onClick={() => handleOpenChat(chatUser.id)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={chatUser.avatar || '/default_avatar.png'} alt={chatUser.name} className="w-10 h-10 rounded-full mr-3" />
+                <Avatar src={chatUser.avatar} size={40} className="w-10 h-10 rounded-full mr-3" alt={chatUser.name} />
                 <div className="flex-1">
                   <div className="flex justify-between">
                     <h4 className="font-medium">{chatUser.name}</h4>
@@ -478,7 +496,7 @@ export default function FriendsChatModal({
             ))}
             {visibleUsers.length === 0 && (
               <p className="p-5 text-center text-sm text-gray-500 dark:text-gray-400">
-                {searchQuery ? 'Nessun contatto trovato.' : 'Aggiungi un amico per iniziare una chat.'}
+                {searchQuery ? t.noContactsFound : t.noFriendsToChat}
               </p>
             )}
           </div>
@@ -491,12 +509,11 @@ export default function FriendsChatModal({
               type="button"
               className="mr-2"
               onClick={handleBackToList}
-              aria-label="Back to chat list"
+              aria-label={t.backToChats}
             >
               <ChevronLeft size={20} />
             </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={activeChat.avatar || '/default_avatar.png'} alt={activeChat.name} className="w-8 h-8 rounded-full mr-3" />
+            <Avatar src={activeChat.avatar} size={32} className="w-8 h-8 rounded-full mr-3" alt={activeChat.name} />
             <div className="flex-1">
               <h2 id={dialogTitleId} className="font-medium">{activeChat.name}</h2>
             </div>
@@ -510,7 +527,7 @@ export default function FriendsChatModal({
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto bg-black/[0.025] p-3 dark:bg-black/15">
+          <div ref={messagesRef} className="flex-1 overflow-y-auto bg-black/[0.025] p-3 dark:bg-black/15">
             {loadError && (
               <p className="mb-3 rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-700 dark:text-amber-200" role="status">
                 {loadError}
@@ -543,7 +560,7 @@ export default function FriendsChatModal({
               >
                 <div
                   className={clsx(
-                    'p-3 rounded-lg',
+                    'whitespace-pre-wrap break-words p-3 rounded-lg',
                     message.sender === 'me'
                       ? 'bg-emerald-700 text-white rounded-br-none'
                       : darkMode
@@ -582,7 +599,7 @@ export default function FriendsChatModal({
               type="submit"
               className="ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 disabled:opacity-50"
               disabled={!newMessage.trim() || isSending}
-              aria-label="Invia messaggio"
+              aria-label={t.sendMessage}
             >
               <Send size={18} aria-hidden="true" />
             </button>

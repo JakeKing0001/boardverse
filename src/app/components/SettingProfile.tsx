@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import Avatar from './Avatar';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import { settingsUser } from '../../../services/auth';
 import { areEmailAlertsAvailable } from '../../../services/inbox';
 import toast from 'react-hot-toast';
 import { debugLog } from '../../../lib/debug';
+import { squareAvatar } from '../../lib/squareAvatar';
 
 const normalizeLanguage = (language?: string | null) => {
   const aliases: Record<string, string> = {
@@ -240,34 +242,18 @@ export default function ProfileSettings() {
     });
   };
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files ? e.target.files[0] : null;
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Seleziona un file immagine valido.');
-        e.target.value = '';
-        return;
-      }
-      if (file.size > 180_000) {
-        toast.error('L’immagine deve pesare meno di 180 KB.');
-        e.target.value = '';
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result) {
-          setProfileData(prev => {
-            if (!prev) return null;
-            return {
-              ...prev,
-              avatar: reader.result as string
-            };
-          });
-        }
-      };
-      reader.readAsDataURL(file);
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const avatar = await squareAvatar(file);
+      setProfileData((previous) => previous && { ...previous, avatar });
+    } catch (error) {
+      console.error('Unable to read the picture:', error);
+      toast.error(t.avatarError);
     }
+    input.value = '';
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -288,11 +274,12 @@ export default function ProfileSettings() {
           setSaveSuccess(false);
         }, 3000);
       } else {
-        toast.error('Il profilo non è ancora disponibile.');
+        toast.error(t.settingsSaveError);
       }
     } catch (error) {
       console.error("Errore durante il salvataggio delle impostazioni:", error);
-      toast.error(error instanceof Error ? error.message : 'Salvataggio non riuscito.');
+      const isNameTaken = error instanceof Error && error.message === 'username_taken';
+      toast.error(isNameTaken ? t.usernameTaken : t.settingsSaveError);
     } finally {
       setIsLoading(false);
     }
@@ -360,12 +347,7 @@ export default function ProfileSettings() {
                       {/* Avatar Upload */}
                       <div className="flex flex-col items-center space-y-4">
                         <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-md">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={profileData?.avatar || '/default_avatar.png'}
-                            alt="Profile avatar"
-                            className="w-full h-full object-cover"
-                          />
+                          <Avatar src={profileData?.avatar} size={128} className="w-full h-full object-cover" />
                         </div>
                         <label className={`px-4 py-2 ${darkMode ? 'bg-slate-700 text-white' : 'bg-green-100 text-green-700'} rounded-full cursor-pointer hover:${darkMode ? 'bg-slate-600' : 'bg-green-200'} transition-colors text-sm font-medium`}>
                           {t.changeAvatar}

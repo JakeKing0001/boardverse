@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getLeaderboard, type Leaderboard, type LeaderboardRow } from '../../../services/players';
 import { formatText } from '../../lib/formatText';
 import { TIME_CATEGORIES, type TimeCategory } from '../../lib/timeCategory';
+import Avatar from './Avatar';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 
@@ -41,12 +42,7 @@ export default function LeaderboardPage({ initialCategory }: { initialCategory: 
         <td className="w-12 py-3 pl-4 text-lg tabular-nums sm:w-16 sm:pl-6">{row.position}</td>
         <th scope="row" className="max-w-0 py-3 text-left font-semibold">
           <Link href={`/player/${row.id}`} className="flex items-center gap-3 underline-offset-4 hover:underline">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={allUsers.find(({ id }) => id === row.id)?.avatar || '/default_avatar.png'}
-              alt=""
-              className="h-9 w-9 shrink-0 rounded-full object-cover"
-            />
+            <Avatar src={allUsers.find(({ id }) => id === row.id)?.avatar} size={36} className="h-9 w-9 shrink-0 rounded-full object-cover" />
             <span className="truncate">{row.username}{isMe && ` (${t.you.toLowerCase()})`}</span>
           </Link>
         </th>

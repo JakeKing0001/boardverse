@@ -1,14 +1,19 @@
+"use client";
+
 import Link from "next/link";
+import { usePieceContext } from "./components/PieceContext";
 
 export default function NotFound() {
+  const { t } = usePieceContext();
+
   return (
     <main className="bv-page flex min-h-screen items-center justify-center p-6 text-center text-[var(--bv-text)]">
       <div className="w-full max-w-lg">
         <p className="text-lg font-bold text-[var(--bv-muted)]">404</p>
-        <h1 className="bv-page-title mt-2">Pagina non trovata</h1>
-        <p className="bv-lead mx-auto mt-3">L’indirizzo è sbagliato oppure la pagina è stata spostata.</p>
+        <h1 className="bv-page-title mt-2">{t.pageNotFound}</h1>
+        <p className="bv-lead mx-auto mt-3">{t.pageNotFoundNote}</p>
         <Link href="/" className="bv-button-primary mt-7 px-5">
-          Torna alla home
+          {t.backHome}
         </Link>
       </div>
     </main>

@@ -14,6 +14,7 @@ import { useNotifications } from "./Notifications";
 import { chessboardUrl } from "./OnlineGamePanel";
 import type { GameCursor, GameSummary } from "../../types/domain";
 import { History, Plus, Search, X } from "lucide-react";
+import { onReturn } from "../../lib/onReturn";
 
 /**
  * OnlinePage component provides the main interface for the online multiplayer mode.
@@ -31,14 +32,12 @@ import { History, Plus, Search, X } from "lucide-react";
  * - modalType: Determines the type of modal ('search', 'id', or 'create').
  * - modalTab: Tab selection within the search modal.
  * - gameId, gameName: Stores input values for joining/creating games.
- * - gameTime: Total game time in seconds, calculated from days/hours/minutes/seconds.
  * - isPrivate: Whether the game is private.
  * - openGames: Public games waiting for an opponent, fetched from Supabase.
  * - days, hours, minutes, seconds: Used to configure game time.
  * 
  * Effects:
  * - Fetches and subscribes to real-time updates for the games list from Supabase.
- * - Updates gameTime when time fields change.
  * 
  * Handlers:
  * - handleCreateGame: Opens the create game modal.
@@ -62,7 +61,6 @@ const OnlinePage = () => {
   const [modalTab, setModalTab] = useState('search'); // 'search' or 'id'
   const [gameId, setGameId] = useState('');
   const [gameName, setGameName] = useState('');
-  const [gameTime, setGameTime] = useState(600);
   const [isPrivate, setIsPrivate] = useState(false);
   const [openGames, setOpenGames] = useState<GameSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<GameCursor | null>(null);
@@ -72,6 +70,8 @@ const OnlinePage = () => {
   const [hours, setHours] = useState('0');
   const [minutes, setMinutes] = useState('10');
   const [seconds, setSeconds] = useState('0');
+  // Un campo svuotato vale zero.
+  const gameTime = Number(days) * 86_400 + Number(hours) * 3_600 + Number(minutes) * 60 + Number(seconds);
 
   const router = useRouter();
 
@@ -109,6 +109,15 @@ const OnlinePage = () => {
   useEffect(() => {
   if (!isLoggedIn) return;
 
+  const reloadGames = () => {
+    getOpenGames()
+      .then(({ games, nextCursor: cursor }) => {
+        setOpenGames(games);
+        setNextCursor(cursor);
+      })
+      .catch((error) => console.error('Unable to reload the open games:', error));
+  };
+
   const channel = supabase
     .channel("realtime-games-list")
     .on(
@@ -145,16 +154,17 @@ const OnlinePage = () => {
       { event: "DELETE", schema: "public", table: "games" },
       (payload) => setOpenGames((prev) => prev.filter((game) => game.id !== payload.old.id))
     )
-    .subscribe();
+    // Vale anche quando il canale si ricollega dopo una caduta di rete.
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') reloadGames();
+    });
+  const stopWatching = onReturn(reloadGames);
 
   return () => {
+    stopWatching();
     supabase.removeChannel(channel);
   };
 }, [isLoggedIn]);
-
-  useEffect(() => {
-    setGameTime(parseInt(days) * 24 * 60 * 60 + parseInt(hours) * 60 * 60 + parseInt(minutes) * 60 + parseInt(seconds));
-  }, [days, hours, minutes, seconds]);
 
   const handleCreateGame = () => {
     if (!isLoggedIn) {
@@ -492,6 +502,7 @@ const OnlinePage = () => {
                     <p>{t.enterGameId || "Inserisci l'ID della partita a cui vuoi unirti:"}</p>
                     <input
                       type="text"
+                      aria-label={t.inviteCode}
                       value={gameId}
                       onChange={(e) => setGameId(e.target.value)}
                       placeholder={t.gameIdExample}
@@ -521,9 +532,11 @@ const OnlinePage = () => {
 
                 <div className="space-y-5">
                   <div>
-                    <label className="block mb-2 font-medium">{t.gameName || "Nome della partita"}:</label>
+                    <label htmlFor="new-game-name" className="block mb-2 font-medium">{t.gameName || "Nome della partita"}:</label>
                     <input
+                      id="new-game-name"
                       type="text"
+                      maxLength={80}
                       value={gameName}
                       onChange={(e) => setGameName(e.target.value)}
                       placeholder={t.gameNamePlaceholder || "Inserisci un nome..."}
@@ -555,11 +568,13 @@ const OnlinePage = () => {
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       <div>
-                        <label className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
+                        <label htmlFor="new-game-days" className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
                           {t.days || "Giorni"}
                         </label>
                         <input
+                          id="new-game-days"
                           type="text"
+                          inputMode="numeric"
                           value={days}
                           onChange={(e) => setDays(validateNumber(e.target.value, 99))}
                           className="bv-input text-center"
@@ -567,11 +582,13 @@ const OnlinePage = () => {
                         />
                       </div>
                       <div>
-                        <label className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
+                        <label htmlFor="new-game-hours" className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
                           {t.hours || "Ore"}
                         </label>
                         <input
+                          id="new-game-hours"
                           type="text"
+                          inputMode="numeric"
                           value={hours}
                           onChange={(e) => setHours(validateNumber(e.target.value, 23))}
                           className="bv-input text-center"
@@ -579,11 +596,13 @@ const OnlinePage = () => {
                         />
                       </div>
                       <div>
-                        <label className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
+                        <label htmlFor="new-game-minutes" className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
                           {t.minutes || "Minuti"}
                         </label>
                         <input
+                          id="new-game-minutes"
                           type="text"
+                          inputMode="numeric"
                           value={minutes}
                           onChange={(e) => setMinutes(validateNumber(e.target.value, 59))}
                           className="bv-input text-center"
@@ -591,11 +610,13 @@ const OnlinePage = () => {
                         />
                       </div>
                       <div>
-                        <label className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
+                        <label htmlFor="new-game-seconds" className={`block text-sm ${darkMode ? 'text-white' : 'text-gray-600 mb-1'}`}>
                           {t.seconds || "Secondi"}
                         </label>
                         <input
+                          id="new-game-seconds"
                           type="text"
+                          inputMode="numeric"
                           value={seconds}
                           onChange={(e) => setSeconds(validateNumber(e.target.value, 59))}
                           className="bv-input text-center"
@@ -611,7 +632,7 @@ const OnlinePage = () => {
                       id="private-game"
                       checked={isPrivate}
                       onChange={(e) => setIsPrivate(e.target.checked)}
-                      className="w-5 h-5 rounded cursor-pointer"
+                      className="w-5 h-5 rounded cursor-pointer accent-emerald-700"
                     />
                     <label htmlFor="private-game" className="ml-2 cursor-pointer">
                       {t.privateGame || "Partita privata (solo su invito)"}
@@ -621,10 +642,8 @@ const OnlinePage = () => {
                   <div className={`p-4 rounded-lg ${darkMode ? 'bg-slate-700/50' : 'bg-green-50'}`}>
                     <p className="font-medium">{t.gameDetails || "Dettagli partita"}:</p>
                     <ul className="mt-2 space-y-1 text-sm opacity-80">
-                      <li>• {t.gameId || "ID Partita"}: <span className="opacity-70">{t.generatedAfterCreation || "Generato dopo la creazione"}</span></li>
-                      <li>• {t.host || "Host"}: {user?.email || t.you || "Tu"}</li>
-                      <li>• {t.mode || "Modalità"}: {t.standard || "Standard"}</li>
-                      <li>• {t.gameDuration || "Durata"}: {gameTime} {t.seconds || "secondi"}</li>
+                      <li>• {t.mode}: {t[getTimeCategory(gameTime)]}</li>
+                      <li>• {t.timePerPlayer}: {formatDuration(gameTime)}</li>
                     </ul>
                   </div>
                 </div>

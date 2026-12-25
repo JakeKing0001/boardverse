@@ -1,6 +1,7 @@
 import React, { useCallback, useState, useEffect, useMemo, useRef, JSX } from 'react';
 import dynamic from 'next/dynamic';
 import { Box, Grid3X3, Volume2, VolumeX } from 'lucide-react';
+import Avatar from './Avatar';
 import Piece from './Piece';
 import {
     clearMoveHighlights,
@@ -53,6 +54,7 @@ import { describeOutcome } from '../../lib/outcomeText';
 import type { FlaggedMove } from '../../lib/analysis';
 import { getTimeCategory } from '../../lib/timeCategory';
 import { areSoundsEnabled, playSound, setSoundsEnabled, soundForMove } from '../../lib/sounds';
+import { onReturn } from '../../lib/onReturn';
 
 function Loading3D() {
     const { t } = usePieceContext();
@@ -144,6 +146,16 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     useEffect(() => {
         if (mode === 'online' && gameId) {
             debugLog('🚀 Inizializzo realtime per gameId:', gameId);
+            const loadMoves = () => {
+                supabase
+                    .from('game_moves')
+                    .select('*')
+                    .eq('game_id', gameId)
+                    .order('ply', { ascending: true })
+                    .then(({ data }) => {
+                        if (data) setMovesList((current) => mergeMoves(current, data as StoredGameMove[]));
+                    });
+            };
             const channel = supabase
                 .channel('game-moves-listen')
                 .on(
@@ -156,27 +168,15 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     },
                     (payload) => receiveMove(payload.new as StoredGameMove)
                 )
-                .subscribe()
-
-            const loadMoves = () => {
-                supabase
-                    .from('game_moves')
-                    .select('*')
-                    .eq('game_id', gameId)
-                    .order('ply', { ascending: true })
-                    .then(({ data }) => {
-                        if (data) setMovesList((current) => mergeMoves(current, data as StoredGameMove[]));
-                    });
-            };
-            // Con il telefono in standby il canale realtime può perdere mosse.
-            const handleVisibility = () => {
-                if (document.visibilityState === 'visible') loadMoves();
-            };
+                // Vale anche quando il canale si ricollega dopo una caduta di rete.
+                .subscribe((status) => {
+                    if (status === 'SUBSCRIBED') loadMoves();
+                });
             loadMoves();
-            document.addEventListener('visibilitychange', handleVisibility);
+            const stopWatching = onReturn(loadMoves);
 
             return () => {
-                document.removeEventListener('visibilitychange', handleVisibility);
+                stopWatching();
                 supabase.removeChannel(channel);
             };
         }
@@ -939,10 +939,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <div className={boardView === '3d'
                             ? 'flex flex-col items-center'
                             : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={guestUser?.avatar || "/default_avatar.png"}
-                                alt=""
+                            <Avatar
+                                src={guestUser?.avatar}
+                                size={56}
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
@@ -960,10 +959,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <div className={boardView === '3d'
                             ? 'flex flex-col items-center'
                             : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={hostUser?.avatar || "/default_avatar.png"}
-                                alt=""
+                            <Avatar
+                                src={hostUser?.avatar}
+                                size={56}
                                 className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
