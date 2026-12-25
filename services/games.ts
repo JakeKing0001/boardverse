@@ -25,10 +25,11 @@ const parseJson = async <T>(response: Response): Promise<T> => {
   return data as T;
 };
 
-export const getRecentGames = async (
+const getGamesPage = async (
+  scope: 'open' | 'finished',
   before?: GameCursor | null,
 ): Promise<GamesPage> => {
-  const params = new URLSearchParams({ limit: '30' });
+  const params = new URLSearchParams({ scope, limit: '30' });
   if (before) {
     params.set('beforeCreatedAt', before.createdAt);
     params.set('beforeId', String(before.id));
@@ -40,6 +41,12 @@ export const getRecentGames = async (
   });
   return parseJson<GamesPage>(response);
 };
+
+/** Partite pubbliche in attesa di un avversario. */
+export const getOpenGames = (before?: GameCursor | null) => getGamesPage('open', before);
+
+/** Partite finite di chi ha fatto l'accesso, dalla più recente. */
+export const getFinishedGames = (before?: GameCursor | null) => getGamesPage('finished', before);
 
 export const createGame = async (input: {
   name: string;

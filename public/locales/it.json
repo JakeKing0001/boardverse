@@ -162,8 +162,6 @@
   "onlineMode": "Modalità online",
   "createGame": "Crea partita",
   "findGame": "Trova partita",
-  "recentGames": "Partite recenti",
-  "players": "Giocatori",
   "joinGame": "Unisciti alla partita",
   "searchGame": "Cerca partita",
   "joinById": "Unisciti con ID",
@@ -388,5 +386,18 @@
   "challengeNotForced": "È matto, ma il Nero aveva una difesa migliore. Cerca la mossa che non lascia scelta.",
   "challengeSaveError": "Sfida risolta, ma non sono riuscito a salvarla. Riprova.",
   "engineCredit": "Il motore è Stockfish 19, software libero con licenza GPL-3.0.",
-  "sourceCode": "Codice sorgente"
+  "sourceCode": "Codice sorgente",
+  "myGames": "Le mie partite",
+  "myGamesIntro": "Partite online finite. Aprine una per rivederla mossa per mossa e analizzarla.",
+  "myGamesLogin": "Accedi per vedere le tue partite online finite.",
+  "myGamesEmpty": "Nessuna partita online finita.",
+  "playedWhite": "Con il Bianco",
+  "playedBlack": "Con il Nero",
+  "openGames": "Partite in attesa",
+  "reviewMoves": "Rivedi le mosse",
+  "reviewStart": "Posizione iniziale",
+  "reviewFirst": "Vai all'inizio",
+  "reviewPrevious": "Mossa precedente",
+  "reviewNext": "Mossa successiva",
+  "reviewLast": "Vai alla fine"
 }

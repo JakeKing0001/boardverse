@@ -143,6 +143,7 @@ export default function Statistics() {
             <div>
               <h1 className="bv-page-title">{t.statistics}</h1>
               <p className="bv-lead mt-3">{t.statsIntro}</p>
+              {user && <Link href="/games" className="bv-button-ghost mt-4">{t.myGames}</Link>}
             </div>
             {user && !isLoading && !error && (
               <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-3 text-base text-[var(--bv-muted)] sm:text-right">

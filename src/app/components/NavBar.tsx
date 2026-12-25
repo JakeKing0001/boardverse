@@ -12,6 +12,7 @@ import {
   Check,
   ChevronDown,
   Gamepad2,
+  History,
   Home,
   Info,
   LogOut,
@@ -189,6 +190,12 @@ export default function NavBar({ current = 0 }: { current?: number }) {
                     <Link href="/profile" className={menuItemClass}>
                       <UserRound aria-hidden="true" className="h-4 w-4" />
                       {t.profile}
+                    </Link>
+                  </MenuItem>
+                  <MenuItem>
+                    <Link href="/games" className={menuItemClass}>
+                      <History aria-hidden="true" className="h-4 w-4" />
+                      {t.myGames}
                     </Link>
                   </MenuItem>
                   <MenuItem>

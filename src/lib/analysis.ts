@@ -14,6 +14,8 @@ export const VERDICTS = ['blunder', 'mistake', 'inaccuracy'] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
 export interface PlayedMove {
+  /** Posto della mossa nella partita, da 1. */
+  ply: number;
   number: number;
   color: 'w' | 'b';
   san: string;
@@ -37,9 +39,10 @@ const THRESHOLDS: Record<Verdict, number> = { blunder: 15, mistake: 10, inaccura
 
 export function getPlayedMoves(initialFen: string, moves: ReplayableMove[]): PlayedMove[] {
   const chess = new Chess(initialFen);
-  return moves.map((move) => {
+  return moves.map((move, index) => {
     const played = chess.move({ from: move.from_sq, to: move.to_sq, promotion: move.promotion || undefined });
     return {
+      ply: index + 1,
       number: Number(played.before.split(' ')[5]),
       color: played.color,
       san: played.san,

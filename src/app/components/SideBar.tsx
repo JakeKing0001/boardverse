@@ -1,5 +1,6 @@
 import {
     Gamepad2,
+    History,
     Home,
     Info,
     Menu,
@@ -18,6 +19,7 @@ export default function SideBar() {
     const menuItems = [
         { name: t.home, icon: Home, href: "/" },
         { name: t.gameTypes, icon: Gamepad2, href: "/gameMode" },
+        ...(user ? [{ name: t.myGames, icon: History, href: "/games" }] : []),
         { name: t.friends, icon: UsersRound, href: "/friends" },
         { name: t.about, icon: Info, href: "/about" },
     ];

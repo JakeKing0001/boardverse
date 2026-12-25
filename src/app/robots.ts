@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         "/chessboard",
         "/chooseTime",
         "/friends",
+        "/games",
         "/profile",
         "/settingsProfile",
         "/statistics",

@@ -160,8 +160,6 @@
   "onlineMode": "Online Mode",
   "createGame": "Create Game",
   "findGame": "Find Game",
-  "recentGames": "Recent Games",
-  "players": "Players",
   "joinGame": "Join Game",
   "searchGame": "Search Game",
   "joinById": "Join by ID",
@@ -388,5 +386,18 @@
   "challengeNotForced": "It is mate, but Black had a better defence. Look for the move that leaves no choice.",
   "challengeSaveError": "Puzzle solved, but it could not be saved. Try again.",
   "engineCredit": "The engine is Stockfish 19, free software under the GPL-3.0 licence.",
-  "sourceCode": "Source code"
+  "sourceCode": "Source code",
+  "myGames": "My games",
+  "myGamesIntro": "Finished online games. Open one to replay it move by move and analyse it.",
+  "myGamesLogin": "Sign in to see your finished online games.",
+  "myGamesEmpty": "No finished online games.",
+  "playedWhite": "With White",
+  "playedBlack": "With Black",
+  "openGames": "Open games",
+  "reviewMoves": "Replay the moves",
+  "reviewStart": "Starting position",
+  "reviewFirst": "Go to the start",
+  "reviewPrevious": "Previous move",
+  "reviewNext": "Next move",
+  "reviewLast": "Go to the end"
 }

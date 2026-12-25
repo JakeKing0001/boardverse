@@ -5,16 +5,18 @@ import { useEffect, useState } from "react";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
 import { supabase } from "../../../lib/supabase";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createGame, getRecentGames, joinGame } from "../../../services/games";
+import { createGame, getOpenGames, joinGame } from "../../../services/games";
+import { formatDuration } from "../../lib/formatText";
 import type { GameCursor, GameSummary } from "../../types/domain";
-import { Plus, Search, X } from "lucide-react";
+import { History, Plus, Search, X } from "lucide-react";
 
 /**
  * OnlinePage component provides the main interface for the online multiplayer mode.
  * 
  * Features:
- * - Displays recent online games and allows users to join or create new games.
+ * - Displays the open online games and allows users to join or create new games.
  * - Supports searching for games by list or by ID.
  * - Allows users to configure game settings such as name, time, and privacy.
  * - Uses Supabase for real-time updates and game management.
@@ -28,7 +30,7 @@ import { Plus, Search, X } from "lucide-react";
  * - gameId, gameName: Stores input values for joining/creating games.
  * - gameTime: Total game time in seconds, calculated from days/hours/minutes/seconds.
  * - isPrivate: Whether the game is private.
- * - recentGames: List of recent games fetched from Supabase.
+ * - openGames: Public games waiting for an opponent, fetched from Supabase.
  * - days, hours, minutes, seconds: Used to configure game time.
  * 
  * Effects:
@@ -45,12 +47,12 @@ import { Plus, Search, X } from "lucide-react";
  * UI:
  * - Animated background, navigation bar, and responsive layout.
  * - Modal dialogs for searching, joining, and creating games.
- * - List of recent games with join buttons.
+ * - List of open games with join buttons.
  * 
  * @component
  */
 const OnlinePage = () => {
-  const { isLoggedIn, user, t, darkMode } = usePieceContext();
+  const { isLoggedIn, user, allUsers, language, t, darkMode } = usePieceContext();
   const [showModal, setShowModal] = useState(false);
   const [modalType, setModalType] = useState('search'); // 'search', 'id' o 'create'
   const [modalTab, setModalTab] = useState('search'); // 'search' or 'id'
@@ -58,7 +60,7 @@ const OnlinePage = () => {
   const [gameName, setGameName] = useState('');
   const [gameTime, setGameTime] = useState(600);
   const [isPrivate, setIsPrivate] = useState(false);
-  const [recentGames, setRecentGames] = useState<GameSummary[]>([]);
+  const [openGames, setOpenGames] = useState<GameSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<GameCursor | null>(null);
   const [isLoadingGames, setIsLoadingGames] = useState(false);
   const [createdGame, setCreatedGame] = useState<GameSummary | null>(null);
@@ -71,17 +73,17 @@ const OnlinePage = () => {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      setRecentGames([]);
+      setOpenGames([]);
       setNextCursor(null);
       return;
     }
 
     let active = true;
     setIsLoadingGames(true);
-    getRecentGames()
+    getOpenGames()
       .then(({ games, nextCursor: cursor }) => {
         if (!active) return;
-        setRecentGames(games);
+        setOpenGames(games);
         setNextCursor(cursor);
       })
       .catch(() => {
@@ -106,7 +108,7 @@ const OnlinePage = () => {
       { event: "INSERT", schema: "public", table: "games" },
       (payload) => {
         if (payload.new.is_private || payload.new.status !== 'waiting') return;
-        setRecentGames((prev) => {
+        setOpenGames((prev) => {
           // 1) Se già presente, non la aggiungiamo
           if (prev.some(g => g.id === payload.new.id)) {
             return prev;
@@ -120,7 +122,7 @@ const OnlinePage = () => {
       "postgres_changes",
       { event: "UPDATE", schema: "public", table: "games" },
       (payload) => {
-        setRecentGames((prev) => {
+        setOpenGames((prev) => {
           if (payload.new.is_private || payload.new.status !== 'waiting') {
             return prev.filter((game) => game.id !== payload.new.id);
           }
@@ -210,7 +212,7 @@ const OnlinePage = () => {
         isPrivate,
       });
 
-      setRecentGames((prev) => isPrivate ? prev : [data, ...prev]);
+      setOpenGames((prev) => isPrivate ? prev : [data, ...prev]);
       if (isPrivate) {
         setCreatedGame(data);
         setModalType('created');
@@ -230,8 +232,8 @@ const OnlinePage = () => {
     if (!nextCursor || isLoadingGames) return;
     setIsLoadingGames(true);
     try {
-      const page = await getRecentGames(nextCursor);
-      setRecentGames((previous) => {
+      const page = await getOpenGames(nextCursor);
+      setOpenGames((previous) => {
         const known = new Set(previous.map((game) => game.id));
         return [...previous, ...page.games.filter((game) => !known.has(game.id))];
       });
@@ -243,13 +245,12 @@ const OnlinePage = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'playing': return darkMode ? 'text-blue-400' : 'text-blue-600';
-      case 'waiting': return darkMode ? 'text-amber-400' : 'text-amber-600';
-      case 'complete': return darkMode ? 'text-green-400' : 'text-green-600';
-      default: return '';
-    }
+  // Il nome di chi ospita manca se il suo profilo è privato.
+  const describeGame = (game: GameSummary) => {
+    const host = allUsers.find(({ id }) => id === game.host_id);
+    return [host?.username && `${host.username}${host.rating ? ` (${host.rating})` : ''}`, formatDuration(game.time)]
+      .filter(Boolean)
+      .join(' · ');
   };
 
   const validateNumber = (value: string, max: number) => {
@@ -293,17 +294,22 @@ const OnlinePage = () => {
                 <span>{t.findGame || "Cerca Partita"}</span>
               </span>
             </button>
+
+            <Link href="/games" className="bv-button-ghost px-8 text-base sm:text-lg">
+              <History aria-hidden="true" className="h-5 w-5" />
+              {t.myGames}
+            </Link>
           </div>
 
-          {/* Recent games list */}
+          {/* Partite pubbliche in attesa di un avversario */}
           <div className={`bv-glass w-full max-w-4xl rounded-3xl border p-5 shadow-2xl sm:p-8 ${darkMode ? 'border-slate-700' : 'border-white/50'}`}>
             <h2 className="text-2xl font-semibold mb-6">
-              {t.recentGames || "Partite Recenti"}
+              {t.openGames}
             </h2>
 
             <div className="overflow-y-auto max-h-[400px] pr-2 custom-scrollbar">
               <div className="space-y-4">
-                {recentGames.map((game) => (
+                {openGames.map((game) => (
                   <div
                     key={game.id}
                     className={`bv-glass-soft flex flex-col justify-between gap-3 rounded-2xl p-4 transition-all duration-300 sm:flex-row sm:items-center ${darkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-white/60 hover:bg-white/80'}`}
@@ -311,13 +317,9 @@ const OnlinePage = () => {
                     <div className="flex-grow">
                       <h3 className="font-bold text-lg">{game.name}</h3>
                       <div className="flex flex-wrap gap-x-6 text-sm mt-1">
-                        <span>{t.players || "Giocatori"}: {game.host_id}</span>
-                        <span className={getStatusColor(game.status)}>{game.status}</span>
-                        {game.status === 'complete' && (
-                          <span>{game.result}</span>
-                        )}
+                        <span>{describeGame(game)}</span>
                         <span className="opacity-75">
-                          {new Intl.DateTimeFormat(undefined, {
+                          {new Intl.DateTimeFormat(language, {
                             dateStyle: 'short',
                             timeStyle: 'short',
                           }).format(new Date(game.created_at))}
@@ -327,14 +329,14 @@ const OnlinePage = () => {
                     <button
                       type="button"
                       onClick={() => handleJoinGame(game)}
-                      disabled={game.status !== 'waiting' || game.host_id === user?.id}
+                      disabled={game.host_id === user?.id}
                       className={`px-4 py-2 rounded-full text-white text-sm font-medium ${darkMode ? 'bg-blue-600 hover:bg-blue-500' : 'bg-green-600 hover:bg-green-500'} transition-colors disabled:opacity-50`}
                     >
                       {t.joinGame || "Partecipa"}
                     </button>
                   </div>
                 ))}
-                {!isLoadingGames && recentGames.length === 0 && (
+                {!isLoadingGames && openGames.length === 0 && (
                   <p className="rounded-xl border border-dashed border-current/20 p-8 text-center opacity-75">
                     {t.noGamesAvailable || "Nessuna partita pubblica disponibile al momento."}
                   </p>
@@ -401,7 +403,7 @@ const OnlinePage = () => {
                   <div className="space-y-4">
                     <p>{t.searchGameDescription || "Cerca una partita disponibile tra quelle attualmente in attesa di giocatori."}</p>
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                      {recentGames.slice(0, 8).map((game) => (
+                      {openGames.slice(0, 8).map((game) => (
                         <button
                           type="button"
                           key={game.id}
@@ -410,8 +412,8 @@ const OnlinePage = () => {
                         >
                           <span className="min-w-0">
                             <strong className="block truncate">{game.name}</strong>
-                            <span className="text-xs opacity-65">
-                              #{game.id} · {Math.max(1, Math.round(game.time / 60))} min
+                            <span className="text-sm opacity-75">
+                              {describeGame(game)}
                             </span>
                           </span>
                           <span className="shrink-0 text-sm font-bold">
@@ -419,7 +421,7 @@ const OnlinePage = () => {
                           </span>
                         </button>
                       ))}
-                      {!isLoadingGames && recentGames.length === 0 && (
+                      {!isLoadingGames && openGames.length === 0 && (
                         <p className={`rounded-2xl border border-dashed p-5 text-center text-sm ${darkMode ? 'border-slate-700' : 'border-green-200'}`}>
                           {t.noGamesAvailable || "Nessuna partita pubblica disponibile al momento."}
                         </p>

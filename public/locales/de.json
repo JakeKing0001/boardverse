@@ -160,8 +160,6 @@
   "onlineMode": "Online-Modus",
   "createGame": "Spiel erstellen",
   "findGame": "Spiel finden",
-  "recentGames": "Letzte Spiele",
-  "players": "Spieler",
   "joinGame": "Spiel beitreten",
   "searchGame": "Spiel suchen",
   "joinById": "Mit ID beitreten",
@@ -388,5 +386,18 @@
   "challengeNotForced": "Es ist matt, aber Schwarz hatte eine bessere Verteidigung. Suche den Zug, der keine Wahl lässt.",
   "challengeSaveError": "Aufgabe gelöst, aber das Speichern ist fehlgeschlagen. Versuche es erneut.",
   "engineCredit": "Die Engine ist Stockfish 19, freie Software unter der GPL-3.0-Lizenz.",
-  "sourceCode": "Quellcode"
+  "sourceCode": "Quellcode",
+  "myGames": "Meine Partien",
+  "myGamesIntro": "Beendete Online-Partien. Öffne eine, um sie Zug für Zug nachzuspielen und zu analysieren.",
+  "myGamesLogin": "Melde dich an, um deine beendeten Online-Partien zu sehen.",
+  "myGamesEmpty": "Keine beendeten Online-Partien.",
+  "playedWhite": "Mit Weiß",
+  "playedBlack": "Mit Schwarz",
+  "openGames": "Offene Partien",
+  "reviewMoves": "Züge nachspielen",
+  "reviewStart": "Ausgangsstellung",
+  "reviewFirst": "Zum Anfang",
+  "reviewPrevious": "Vorheriger Zug",
+  "reviewNext": "Nächster Zug",
+  "reviewLast": "Zum Ende"
 }

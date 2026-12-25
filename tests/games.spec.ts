@@ -33,8 +33,8 @@ const uciToRow = (uci: string, index: number, startedAt: number): Row => ({
  */
 async function openOnlineGame(
   page: Page,
-  { moves = [], playAs = 'white', game = {}, secondsAgo = 20, onMove }:
-  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; secondsAgo?: number; onMove?: Row } = {},
+  { moves = [], playAs = 'white', game = {}, secondsAgo = 20, onMove, path }:
+  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; secondsAgo?: number; onMove?: Row; path?: string } = {},
 ): Promise<Backend> {
   const startedAt = Date.now() - secondsAgo * 1_000;
   const backend: Backend = {
@@ -126,8 +126,8 @@ async function openOnlineGame(
     return reply(route, row, 201);
   });
 
-  await page.goto(`/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
-  await expect(page.getByRole('region', { name: 'Azioni della partita' })).toBeVisible();
+  await page.goto(path ?? `/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
+  if (!path) await expect(page.getByRole('region', { name: 'Azioni della partita' })).toBeVisible();
   return backend;
 }
 
@@ -293,4 +293,100 @@ test('i suoni si spengono e la scelta resta', async ({ page }) => {
   await expect(sounds).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await expect(sounds).toHaveAttribute('aria-pressed', 'false');
+});
+
+const FINISHED = { status: 'complete', result: 'black', winner_id: OPPONENT.id, end_reason: 'checkmate', host_rating_change: -16, guest_rating_change: 16, completed_at: new Date().toISOString() };
+const FOOLS_MATE = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+
+test("dalle mie partite se ne riapre una finita e si scorrono le mosse", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route('**/api/games?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(`${params.get('scope')} ${params.get('beforeId') ?? '-'}`);
+    const isFirstPage = !params.get('beforeId');
+    const game = { id: isFirstPage ? GAME_ID : REMATCH_ID, name: 'Prova', host_id: ME.id, guest_id: OPPONENT.id, time: 600, created_at: '2026-12-20T18:30:00Z', ...FINISHED };
+    const games = isFirstPage
+      ? [game]
+      : [{ ...game, host_id: OPPONENT.id, guest_id: ME.id, result: 'draw', winner_id: null, end_reason: 'agreement', guest_rating_change: 0 }];
+    return route.fulfill({ json: { games, nextCursor: isFirstPage ? { createdAt: game.created_at, id: game.id } : null } });
+  });
+  await openOnlineGame(page, { moves: FOOLS_MATE, game: FINISHED, path: '/games' });
+
+  const games = page.getByRole('list', { name: 'Le mie partite' }).getByRole('listitem');
+  await expect(games).toHaveCount(1);
+  await expect(games.first()).toContainText(/bruno\s*Hai perso.*-16.*bruno vince per scacco matto\..*Con il Bianco · 10 min · 20 dic 2026/);
+  await page.getByRole('button', { name: 'Carica altre' }).click();
+  await expect(games).toHaveCount(2);
+  await expect(games.nth(1)).toContainText(/Patta.*Patta d'accordo\..*Con il Nero/);
+  expect(new Set(requests)).toEqual(new Set(['finished -', `finished ${GAME_ID}`]));
+
+  await games.first().getByRole('link').click();
+  const review = page.getByRole('region', { name: 'Rivedi le mosse' });
+  await expect(review.getByRole('status')).toHaveText('2… Dh4#');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(review.getByRole('button', { name: 'Mossa successiva' })).toBeDisabled();
+
+  await review.getByRole('button', { name: 'Mossa precedente' }).click();
+  await expect(review.getByRole('status')).toHaveText('2. g4');
+  await expect(page.locator('#d8 img')).toBeVisible();
+  await expect(page.locator('#g4')).toHaveClass(/is-review-move/);
+
+  await review.getByRole('button', { name: "Vai all'inizio" }).click();
+  await expect(review.getByRole('status')).toHaveText('Posizione iniziale');
+  await expect(page.locator('#g2 img')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(review.getByRole('status')).toHaveText('1. f3');
+
+  const moveList = page.getByRole('list', { name: 'Mosse' });
+  await moveList.getByRole('button', { name: 'e5' }).click();
+  await expect(moveList.getByRole('button', { name: 'e5' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('#e5 img')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Visuale 3D' }).click();
+  await review.getByRole('button', { name: 'Vai alla fine' }).click();
+  await expect(review.getByRole('status')).toHaveText('2… Dh4#');
+});
+
+test("dopo un errore segnato dall'analisi si prosegue mossa per mossa", async ({ page }) => {
+  await openOnlineGame(page, { moves: FOOLS_MATE, game: FINISHED });
+  const panel = page.getByRole('region', { name: 'Analisi' });
+  await panel.getByRole('button', { name: 'Analizza' }).click();
+  await panel.getByRole('button', { name: /2\. g4 Errore grave/ }).click();
+  await expect(page.locator('#g2')).toHaveClass(/is-review-played/);
+
+  const review = page.getByRole('region', { name: 'Rivedi le mosse' });
+  await expect(review.getByRole('status')).toHaveText('1… e5');
+  await review.getByRole('button', { name: 'Mossa successiva' }).click();
+  await expect(review.getByRole('status')).toHaveText('2. g4');
+  await expect(page.locator('.is-review-best')).toHaveCount(0);
+  await expect(page.locator('#g4 img')).toBeVisible();
+});
+
+test('le mie partite: elenco vuoto, errore e nuovo tentativo', async ({ page }) => {
+  let isBroken = true;
+  await page.route('**/api/games?*', (route) => (isBroken
+    ? route.fulfill({ status: 400, json: { error: 'no' } })
+    : route.fulfill({ json: { games: [], nextCursor: null } })));
+  await openOnlineGame(page, { path: '/games' });
+  await expect(page.getByText('Impossibile caricare le partite.')).toBeVisible();
+  isBroken = false;
+  await page.getByRole('button', { name: 'Riprova' }).click();
+  await expect(page.getByText('Nessuna partita online finita.')).toBeVisible();
+});
+
+test('durante la partita non si possono scorrere le mosse', async ({ page }) => {
+  await openOnlineGame(page, { moves: ['e2e4', 'e7e5'] });
+  await expect(page.getByRole('region', { name: 'Rivedi le mosse' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Mosse' }).getByRole('button')).toHaveCount(0);
+});
+
+test("la lista online mostra le partite in attesa con il nome di chi le ha create", async ({ page }) => {
+  await page.route('**/api/games?*', (route) => {
+    expect(new URL(route.request().url()).searchParams.get('scope')).toBe('open');
+    return route.fulfill({ json: { games: [{ id: GAME_ID, name: 'Sfida serale', host_id: OPPONENT.id, guest_id: null, status: 'waiting', is_private: false, time: 300, created_at: '2026-12-20T18:30:00Z' }], nextCursor: null } });
+  });
+  await openOnlineGame(page, { path: '/online' });
+  await expect(page.getByRole('heading', { name: 'Partite in attesa' })).toBeVisible();
+  await expect(page.getByText('bruno (1216) · 5 min')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Le mie partite' })).toHaveAttribute('href', '/games');
 });

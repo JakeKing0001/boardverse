@@ -18,6 +18,7 @@ import Sidebar from './SideBar';
 import ChessMoves from './ChessMoves';
 import MovesModal from './MovesModal';
 import MoveList from './MoveList';
+import ReviewControls from './ReviewControls';
 import OnlineGamePanel, { chessboardUrl } from './OnlineGamePanel';
 import ChallengePanel from './ChallengePanel';
 import GameAnalysis from './GameAnalysis';
@@ -30,7 +31,7 @@ import { useSearchParams } from 'next/navigation';
 import { Chess, type Square } from 'chess.js';
 import toast from 'react-hot-toast';
 import { runGameAction, submitGameMove, type StoredGameMove } from '../../../services/games';
-import type { GameEndReason, GameSummary } from '../../types/domain';
+import type { GameSummary } from '../../types/domain';
 import {
     parseFenBoard,
     replayStoredMoves,
@@ -47,7 +48,8 @@ import {
 import { getLegalMoveTargets } from '../../lib/chessView';
 import { askStockfish, loadStockfish } from '../../lib/engine';
 import { formatText } from '../../lib/formatText';
-import { getClocks, getMoveRows, getOnlineOutcome, getPositionOutcome, mergeMoves } from '../../lib/gameRecord';
+import { getClocks, getMoveRows, getOnlineOutcome, getPositionOutcome, getReviewPositions, mergeMoves } from '../../lib/gameRecord';
+import { describeOutcome } from '../../lib/outcomeText';
 import type { FlaggedMove } from '../../lib/analysis';
 import { areSoundsEnabled, playSound, setSoundsEnabled, soundForMove } from '../../lib/sounds';
 
@@ -70,19 +72,6 @@ const TIMEOUT_GRACE_MS = 1_500;
 const TIMEOUT_RETRY_MS = 5_000;
 // Ai livelli bassi il motore risponde in pochi millisecondi: senza pausa le due mosse si confondono.
 const MIN_THINKING_MS = 500;
-
-const DRAW_TEXTS: Partial<Record<GameEndReason, string>> = {
-    agreement: 'drawAgreement',
-    stalemate: 'drawStalemate',
-    repetition: 'drawRepetition',
-    fifty_moves: 'drawFiftyMoves',
-    insufficient_material: 'drawMaterial',
-};
-const WIN_TEXTS: Partial<Record<GameEndReason, string>> = {
-    checkmate: 'winCheckmate',
-    resignation: 'winResignation',
-    timeout: 'winTime',
-};
 
 type BoardView = '2d' | '3d';
 
@@ -130,6 +119,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const [boardView, setBoardView] = useState<BoardView>('2d');
     const [soundsOn, setSoundsOn] = useState(true);
     const [reviewed, setReviewed] = useState<FlaggedMove | null>(null);
+    // Mosse già giocate nella posizione che si sta rivedendo; null per quella finale.
+    const [reviewPly, setReviewPly] = useState<number | null>(null);
     const boardRef = useRef<HTMLDivElement>(null);
 
     const hostUser = allUsers.find((u) => u.id === gameData?.host_id);
@@ -388,8 +379,25 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         if (!soundsOn) playSound('move');
     };
 
+    // A partita finita si possono riguardare tutte le mosse.
+    const canReview = isFinished && mode !== 'challenge' && movesList.length > 0;
+    const reviewPositions = useMemo(
+        () => (canReview ? getReviewPositions(initialFEN, movesList) : []),
+        [canReview, initialFEN, movesList],
+    );
+    const lastPly = reviewPositions.length - 1;
+    const shownPly = reviewed ? reviewed.ply - 1 : reviewPly ?? lastPly;
+    const shownPosition = reviewPositions[shownPly];
+    const isReviewing = shownPosition !== undefined && shownPly < lastPly;
+
+    const showPly = useCallback((ply: number) => {
+        setReviewed(null);
+        setReviewPly(ply < lastPly ? ply : null);
+    }, [lastPly]);
+
     const reviewMove = (move: FlaggedMove | null) => {
         setReviewed(move);
+        setReviewPly(null);
         boardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
 
@@ -724,7 +732,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     //---------------------------------------------------------------------
 
     async function handleSquareClick(square: string) {
-        if (reviewed) return;
+        if (isReviewing) return;
         if (mode === 'ai') {
             const currentTurn = new Chess(fenState).turn();
             if (cpuMoveInProgress || currentTurn === 'b') return;
@@ -739,7 +747,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         await handleLocalBoardClick(square);
     }
 
-    const shownBoard = reviewed ? parseFenBoard(reviewed.fenBefore) : board;
+    const shownBoard = shownPosition ? parseFenBoard(shownPosition.fen) : board;
+    const shownInCheck = shownPosition ? shownPosition.isCheck : isInCheck;
+    const isWhiteToMove = shownPosition ? shownPosition.fen.split(' ')[1] === 'w' : isWhite;
 
     function createBoard() {
 
@@ -754,13 +764,11 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 const isLightSquare = (i + j) % 2 === 0;
                 const showRank = j === colIndexes[0];
                 const showFile = i === rowIndexes[rowIndexes.length - 1];
-                const reviewClass = !reviewed ? ''
+                const isShownMove = squareId === shownPosition?.from || squareId === shownPosition?.to;
+                const reviewClass = !reviewed ? (isShownMove ? 'is-review-move' : '')
                     : squareId === reviewed.bestFrom || squareId === reviewed.bestTo ? 'is-review-best'
                         : squareId === reviewed.from || squareId === reviewed.to ? 'is-review-played' : '';
-                const isCheckedKing = !reviewed && isInCheck && (
-                    (isWhite && board[i][j] === 'K')
-                    || (!isWhite && board[i][j] === 'k')
-                );
+                const isCheckedKing = shownInCheck && shownBoard[i][j] === (isWhiteToMove ? 'K' : 'k');
                 squares.push(
                     <div
                         key={squareId}
@@ -820,20 +828,14 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const blackName = mode === 'online' ? nameOf(guestUser, t.black) : t.black;
 
     let outcomeText: string | null = null;
-    if (onlineOutcome?.result === 'draw') {
-        outcomeText = t[DRAW_TEXTS[onlineOutcome.reason] ?? 'drawText'];
-    } else if (onlineOutcome) {
-        outcomeText = formatText(t[WIN_TEXTS[onlineOutcome.reason] ?? 'winCheckmate'], {
-            name: onlineOutcome.result === 'white' ? whiteName : blackName,
-        });
-    }
+    if (onlineOutcome) outcomeText = describeOutcome(t, onlineOutcome, whiteName, blackName);
     const ratingChange = role === 'host' ? gameData?.host_rating_change : gameData?.guest_rating_change;
     if (outcomeText && role !== 'spectator' && typeof ratingChange === 'number') {
         outcomeText += ` ${formatText(t.ratingChange, {
             n: new Intl.NumberFormat(language, { signDisplay: 'exceptZero' }).format(ratingChange),
         })}`;
     }
-    const localDrawReason = isDrawState ? getPositionOutcome(initialFEN, movesList)?.reason : undefined;
+    const localDraw = isDrawState ? getPositionOutcome(initialFEN, movesList) : null;
     const canAnalyse = isFinished && mode !== 'challenge' && movesList.length > 1;
     const hasWon = onlineOutcome?.result === (role === 'host' ? 'white' : 'black');
 
@@ -857,6 +859,10 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             outcomeText={outcomeText}
             onGameChange={async () => onGameChange?.()}
         />
+    );
+
+    const reviewControls = canReview && (
+        <ReviewControls positions={reviewPositions} ply={shownPly} onChange={showPly} />
     );
 
     const renderBoardViewSwitcher = (immersive = false) => (
@@ -899,7 +905,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     return (
         <>
             <Sidebar />
-            {isInCheck && !reviewed && <div aria-hidden="true" className="check-border-overlay" />}
+            {isInCheck && !isReviewing && <div aria-hidden="true" className="check-border-overlay" />}
             {boardView === '3d' && (
                 <div className="board-3d-top-hud" aria-label={t.boardView3DMode}>
                     {renderBoardViewSwitcher(true)}
@@ -911,6 +917,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     initialTime={time}
                     role={role}
                     immersive={boardView === '3d'}
+                    isReview={canReview}
                     running={!isOver && (mode === 'online' || !isGameOver)}
                     clocks={clocks}
                     serverOffset={serverOffset}
@@ -979,7 +986,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <PromotionModal onPromotionComplete={handlePromotionComplete} isWhite={isWhite} />
                     )}
                     {showCheckMateDiv && mode !== 'online' && (
-                        <CheckMateModal onCheckMateComplete={handleCheckMateComplete} isWhite={isWhite} isChallenge={mode === 'challenge'} isDraw={isDrawState} drawText={localDrawReason && t[DRAW_TEXTS[localDrawReason] ?? 'drawText']} />
+                        <CheckMateModal onCheckMateComplete={handleCheckMateComplete} isWhite={isWhite} isChallenge={mode === 'challenge'} isDraw={isDrawState} drawText={localDraw ? describeOutcome(t, localDraw, whiteName, blackName) : undefined} />
                     )}
                     {showTimerDiv && mode !== 'online' && (check_moves ?? 0) <= 0 && (
                         <TimerModal onTimerComplete={handleTimerComplete} isWhite={isWhite} />
@@ -1025,6 +1032,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             </div>
                             {boardView === '2d' && (
                                 <div className="board-side-panel">
+                                    {reviewControls}
                                     {onlinePanel}
                                     {challenge && <ChallengePanel challenge={challenge} />}
                                     {canAnalyse && (
@@ -1042,6 +1050,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                         black={mode === 'online' ? blackName : mode === 'ai' ? 'Stockfish' : undefined}
                                         playedOn={gameData?.created_at}
                                         result={onlineOutcome?.result}
+                                        ply={canReview ? shownPly : undefined}
+                                        onSelect={canReview ? showPly : undefined}
                                     />
                                 </div>
                             )}
@@ -1050,15 +1060,18 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     {boardView === '3d' && onlinePanel && (
                         <div className="board-3d-actions">{onlinePanel}</div>
                     )}
+                    {boardView === '3d' && reviewControls && (
+                        <div className="board-3d-timers">{reviewControls}</div>
+                    )}
                     {boardView === '3d' && (
                         <div className={`board-3d-frame board-3d-immersive ${darkMode ? 'is-dark' : 'is-light'}`}>
                             <ChessBoard3D
                                 board={shownBoard}
                                 selectedSquare={selectedPiece}
                                 legalMoves={legalMoveTargets}
-                                lastMove={lastMove}
-                                isInCheck={isInCheck}
-                                whiteToMove={isWhite}
+                                lastMove={shownPosition ? `${shownPosition.from ?? ''}${shownPosition.to ?? ''}` : lastMove}
+                                isInCheck={shownInCheck}
+                                whiteToMove={isWhiteToMove}
                                 orientation={role === 'guest' || shouldRotate ? 'black' : 'white'}
                                 darkMode={darkMode}
                                 immersive

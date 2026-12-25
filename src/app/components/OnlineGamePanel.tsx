@@ -117,7 +117,7 @@ export default function OnlineGamePanel({
   }
 
   return (
-    <section aria-label={t.gameActions} className="bv-glass w-full rounded-xl p-3">
+    <section aria-label={t.gameActions} className={`bv-glass w-full rounded-xl p-3 ${outcomeText ? 'is-finished' : ''}`}>
       <p role="status" className={message ? 'mb-3 text-base font-semibold' : 'sr-only'}>{message}</p>
       <div className="flex flex-wrap gap-2">{actions}</div>
     </section>

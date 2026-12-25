@@ -4,16 +4,19 @@ import {
   AuthenticationError,
   requireAuthenticatedProfile,
 } from '../../../../lib/serverAuth';
+import type { GameSummary } from '../../../types/domain';
 
-const GAME_FIELDS =
+const OPEN_GAME_FIELDS =
   'id,name,host_id,guest_id,winner_id,result,status,is_private,join_code,time,created_at';
+const FINISHED_GAME_FIELDS =
+  'id,name,host_id,guest_id,winner_id,result,status,is_private,time,created_at,completed_at,end_reason,host_rating_change,guest_rating_change';
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const GET = async (req: Request) => {
   try {
     const supabase = createServerSupabase(req);
-    await requireAuthenticatedProfile(supabase);
+    const { profileId } = await requireAuthenticatedProfile(supabase);
 
     const url = new URL(req.url);
     const beforeCreatedAt = url.searchParams.get('beforeCreatedAt');
@@ -23,14 +26,18 @@ export const GET = async (req: Request) => {
       ? Math.min(Math.max(requestedLimit, 1), 50)
       : 30;
 
+    const isFinished = url.searchParams.get('scope') === 'finished';
+    const fields: string = isFinished ? FINISHED_GAME_FIELDS : OPEN_GAME_FIELDS;
     let query = supabase
       .from('games')
-      .select(GAME_FIELDS)
-      .eq('status', 'waiting')
-      .eq('is_private', false)
+      .select(fields)
+      .eq('status', isFinished ? 'complete' : 'waiting')
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .limit(limit);
+    query = isFinished
+      ? query.not('guest_id', 'is', null).or(`host_id.eq.${profileId},guest_id.eq.${profileId}`)
+      : query.eq('is_private', false);
 
     if (beforeCreatedAt) {
       const cursorDate = new Date(beforeCreatedAt);
@@ -54,7 +61,7 @@ export const GET = async (req: Request) => {
       return NextResponse.json({ error: 'Unable to load games' }, { status: 400 });
     }
 
-    const games = data ?? [];
+    const games = (data ?? []) as unknown as GameSummary[];
     const lastGame = games[games.length - 1];
     const nextCursor = games.length === limit && lastGame
       ? { createdAt: lastGame.created_at, id: lastGame.id }
@@ -103,7 +110,7 @@ export const POST = async (req: Request) => {
         is_private: isPrivate,
         time,
       })
-      .select(GAME_FIELDS)
+      .select(OPEN_GAME_FIELDS)
       .single();
 
     if (error) {

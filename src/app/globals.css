@@ -710,6 +710,40 @@ li + li > .bv-row {
   text-transform: uppercase;
 }
 
+.board-review-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.board-3d-timers .board-review {
+  width: 8.5rem;
+  pointer-events: auto;
+}
+
+.board-3d-timers .board-review-buttons {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A partita finita il risultato sta accanto al pulsante, per non coprire i pezzi. */
+.board-3d-actions .is-finished {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.board-3d-actions .is-finished > div {
+  flex: 1 0 auto;
+}
+
+.board-3d-actions .is-finished p {
+  flex: 100 1 11rem;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
 .board-3d-timers {
   position: fixed;
   top: 50%;
@@ -755,6 +789,14 @@ li + li > .bv-row {
     gap: 0.45rem;
     transform: none;
   }
+
+  .board-3d-timers .board-review {
+    width: 100%;
+  }
+
+  .board-3d-timers .board-review-buttons {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Telefono in orizzontale: i comandi vanno in un'unica riga in alto. */
@@ -782,7 +824,8 @@ li + li > .bv-row {
     padding: 0.35rem;
   }
 
-  .board-3d-actions section > div {
+  .board-3d-actions section > div,
+  .board-3d-actions .is-finished {
     flex-wrap: nowrap;
   }
 
@@ -878,6 +921,10 @@ li + li > .bv-row {
   z-index: 20;
   pointer-events: none;
   transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.board-square.is-review-move {
+  background: #cfae4a;
 }
 
 .board-square.is-review-played {

@@ -13,17 +13,50 @@ interface MoveListProps {
   black?: string;
   playedOn?: string;
   result?: GameOutcome['result'] | null;
+  /** A partita finita: mossa mostrata sulla scacchiera e scelta di un'altra. */
+  ply?: number;
+  onSelect?: (ply: number) => void;
 }
 
 /** Mosse giocate, con le lettere dei pezzi nella lingua scelta, e copia del PGN. */
-export default function MoveList({ initialFen, moves, white, black, playedOn, result }: MoveListProps) {
+export default function MoveList({ initialFen, moves, white, black, playedOn, result, ply, onSelect }: MoveListProps) {
   const { t } = usePieceContext();
   const rows = useMemo(() => getMoveRows(initialFen, moves), [initialFen, moves]);
   const listRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [rows]);
+    const list = listRef.current;
+    if (!list) return;
+    const current = list.querySelector<HTMLElement>('[aria-current]');
+    if (!current) {
+      list.scrollTop = ply === 0 ? 0 : list.scrollHeight;
+      return;
+    }
+    // Scorre solo l'elenco: la pagina resta ferma sulla scacchiera.
+    const listBox = list.getBoundingClientRect();
+    const box = current.getBoundingClientRect();
+    if (box.top < listBox.top) list.scrollTop -= listBox.top - box.top;
+    else if (box.bottom > listBox.bottom) list.scrollTop += box.bottom - listBox.bottom;
+  }, [ply, rows]);
+
+  // Se comincia il Nero, la prima riga non ha la mossa del Bianco.
+  const offset = rows[0]?.white === null ? 0 : 1;
+  const renderMove = (san: string | null, movePly: number, placeholder: string) => {
+    if (!san) return <span className="font-semibold">{placeholder}</span>;
+    const text = localizeSan(san, t.sanPieces);
+    if (!onSelect) return <span className="font-semibold">{text}</span>;
+    const isCurrent = movePly === ply;
+    return (
+      <button
+        type="button"
+        aria-current={isCurrent ? 'step' : undefined}
+        onClick={() => onSelect(movePly)}
+        className={`min-h-9 rounded px-1.5 text-left font-semibold ${isCurrent ? 'bg-[var(--bv-primary)] text-[var(--bv-on-primary)]' : 'hover:underline'}`}
+      >
+        {text}
+      </button>
+    );
+  };
 
   const copyPgn = async () => {
     try {
@@ -63,10 +96,10 @@ export default function MoveList({ initialFen, moves, white, black, playedOn, re
           className="mt-2 max-h-40 overflow-y-auto text-base tabular-nums xl:max-h-72"
         >
           {rows.map((row, index) => (
-            <li key={index} className="grid grid-cols-[2.25rem_1fr_1fr] gap-1 rounded px-1 py-0.5 odd:bg-[var(--bv-surface-muted)]">
+            <li key={index} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1 rounded px-1 py-0.5 odd:bg-[var(--bv-surface-muted)]">
               <span className="text-[var(--bv-muted)]">{row.number}.</span>
-              <span className="font-semibold">{row.white ? localizeSan(row.white, t.sanPieces) : '…'}</span>
-              <span className="font-semibold">{row.black ? localizeSan(row.black, t.sanPieces) : ''}</span>
+              {renderMove(row.white, index * 2 + offset, '…')}
+              {renderMove(row.black, index * 2 + offset + 1, '')}
             </li>
           ))}
         </ol>

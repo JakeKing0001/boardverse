@@ -17,6 +17,7 @@ import {
     STOCKFISH_LEVELS,
 } from '../../lib/stockfish';
 import NavBar from './NavBar';
+import { formatDuration } from '../../lib/formatText';
 import { usePieceContext } from './PieceContext';
 
 type GameMode = 'ai' | 'multiplayer';
@@ -35,30 +36,6 @@ interface TimeCategory {
     icon: LucideIcon;
     options: TimeOption[];
 }
-
-const formatDuration = (totalSeconds: number) => {
-    if (totalSeconds <= 0) return '0 s';
-
-    const units = [
-        { seconds: 86_400, suffix: 'g' },
-        { seconds: 3_600, suffix: 'h' },
-        { seconds: 60, suffix: 'min' },
-        { seconds: 1, suffix: 's' },
-    ];
-    const parts: string[] = [];
-    let remaining = totalSeconds;
-
-    for (const unit of units) {
-        const amount = Math.floor(remaining / unit.seconds);
-        if (amount > 0) {
-            parts.push(`${amount} ${unit.suffix}`);
-            remaining %= unit.seconds;
-        }
-        if (parts.length === 2) break;
-    }
-
-    return parts.join(' ');
-};
 
 function CustomTimeForm({
     onClose,

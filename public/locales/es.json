@@ -164,8 +164,6 @@
   "onlineMode": "Modo en línea",
   "createGame": "Crear juego",
   "findGame": "Buscar juego",
-  "recentGames": "Juegos recientes",
-  "players": "Jugadores",
   "joinGame": "Unirse al juego",
   "searchGame": "Buscar juego",
   "joinById": "Unirse por ID",
@@ -388,5 +386,18 @@
   "challengeNotForced": "Es mate, pero el Negro tenía una defensa mejor. Busca la jugada que no deja elección.",
   "challengeSaveError": "Desafío resuelto, pero no se ha podido guardar. Inténtalo de nuevo.",
   "engineCredit": "El motor es Stockfish 19, software libre con licencia GPL-3.0.",
-  "sourceCode": "Código fuente"
+  "sourceCode": "Código fuente",
+  "myGames": "Mis partidas",
+  "myGamesIntro": "Partidas en línea terminadas. Abre una para repasarla jugada a jugada y analizarla.",
+  "myGamesLogin": "Inicia sesión para ver tus partidas en línea terminadas.",
+  "myGamesEmpty": "Ninguna partida en línea terminada.",
+  "playedWhite": "Con blancas",
+  "playedBlack": "Con negras",
+  "openGames": "Partidas en espera",
+  "reviewMoves": "Repasar las jugadas",
+  "reviewStart": "Posición inicial",
+  "reviewFirst": "Ir al principio",
+  "reviewPrevious": "Jugada anterior",
+  "reviewNext": "Jugada siguiente",
+  "reviewLast": "Ir al final"
 }

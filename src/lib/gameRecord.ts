@@ -25,6 +25,17 @@ export interface MoveRow {
   black: string | null;
 }
 
+/** Una posizione della partita, con la mossa che l'ha creata (assente all'inizio). */
+export interface ReviewPosition {
+  fen: string;
+  isCheck: boolean;
+  number?: number;
+  color?: "w" | "b";
+  san?: string;
+  from?: string;
+  to?: string;
+}
+
 /** Rigioca le mosse fino alla prima non valida, così una riga errata non svuota l'elenco. */
 function replay(initialFen: string, moves: ReplayableMove[]): Chess {
   const chess = new Chess(initialFen);
@@ -56,6 +67,22 @@ export function getMoveRows(initialFen: string, moves: ReplayableMove[]): MoveRo
     }
   }
   return rows;
+}
+
+/** Posizioni da scorrere a partita finita: quella iniziale e una dopo ogni mossa. */
+export function getReviewPositions(initialFen: string, moves: ReplayableMove[]): ReviewPosition[] {
+  return [
+    { fen: initialFen, isCheck: new Chess(initialFen).isCheck() },
+    ...replay(initialFen, moves).history({ verbose: true }).map((move) => ({
+      fen: move.after,
+      isCheck: /[+#]$/.test(move.san),
+      number: Number(move.before.split(" ")[5]),
+      color: move.color,
+      san: move.san,
+      from: move.from,
+      to: move.to,
+    })),
+  ];
 }
 
 export function getPgn(

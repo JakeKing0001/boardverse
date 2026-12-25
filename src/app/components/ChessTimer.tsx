@@ -7,6 +7,8 @@ interface ChessTimerProps {
   initialTime: number;
   role: 'host' | 'guest' | 'spectator';
   immersive?: boolean;
+  /** Partita da rivedere: gli orologi lasciano il posto alla scacchiera, senza azzerarsi. */
+  isReview?: boolean;
   /** Falso a partita finita: gli orologi restano fermi. */
   running?: boolean;
   /** Tempi ricavati dalle mosse salvate, per le partite online. */
@@ -65,6 +67,7 @@ const ChessTimer: React.FC<ChessTimerProps> = ({
   initialTime,
   role,
   immersive = false,
+  isReview = false,
   running = true,
   clocks,
   serverOffset = 0,
@@ -114,10 +117,12 @@ const ChessTimer: React.FC<ChessTimerProps> = ({
     ? [<React.Fragment key="white">{whiteTimer}</React.Fragment>, <React.Fragment key="black">{blackTimer}</React.Fragment>]
     : [<React.Fragment key="black">{blackTimer}</React.Fragment>, <React.Fragment key="white">{whiteTimer}</React.Fragment>];
 
+  if (immersive && isReview) return null;
+
   return (
     <div className={immersive
       ? 'board-3d-timers'
-      : 'pointer-events-none fixed inset-x-2 bottom-2 z-40 flex items-end justify-between gap-2 xl:absolute xl:inset-y-0 xl:left-auto xl:right-8 xl:flex-col xl:justify-center xl:gap-8'}>
+      : `${isReview ? 'hidden xl:flex' : 'flex'} pointer-events-none fixed inset-x-2 bottom-2 z-40 items-end justify-between gap-2 xl:absolute xl:inset-y-0 xl:left-auto xl:right-8 xl:flex-col xl:justify-center xl:gap-8`}>
       {orderedTimers}
     </div>
   );

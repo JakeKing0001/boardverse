@@ -6,6 +6,7 @@ import {
   getOnlineOutcome,
   getPgn,
   getPositionOutcome,
+  getReviewPositions,
   mergeMoves,
 } from "./gameRecord";
 
@@ -92,6 +93,20 @@ describe("orologio", () => {
   it("non scende sotto zero", () => {
     const timed = moves("e2e4", "e7e5").map((move, index) => ({ ...move, created_at: at(index * 50) }));
     expect(getClocks(30, timed).black).toBe(0);
+  });
+});
+
+describe("rivedere la partita", () => {
+  it("dà la posizione iniziale e una dopo ogni mossa", () => {
+    const positions = getReviewPositions(STANDARD_START_FEN, FOOLS_MATE);
+    expect(positions).toHaveLength(5);
+    expect(positions[0]).toEqual({ fen: STANDARD_START_FEN, isCheck: false });
+    expect(positions[3]).toMatchObject({ number: 2, color: "w", san: "g4", from: "g2", to: "g4", isCheck: false });
+    expect(positions[4]).toMatchObject({ number: 2, color: "b", san: "Qh4#", isCheck: true });
+  });
+
+  it("si ferma alla prima mossa non valida", () => {
+    expect(getReviewPositions(STANDARD_START_FEN, moves("e2e4", "e2e4", "e7e5"))).toHaveLength(2);
   });
 });
 

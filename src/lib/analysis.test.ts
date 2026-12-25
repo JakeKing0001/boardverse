@@ -38,6 +38,7 @@ describe("analisi", () => {
       { pawns: null, mate: -1, best: null },
     ]);
     expect(flagged).toHaveLength(1);
+    expect(flagged[0].ply).toBe(3);
     expect(flagged[0]).toMatchObject({ number: 2, color: "w", san: "g4", verdict: "blunder", bestSan: "Nc3", bestFrom: "b1", bestTo: "c3" });
   });
 

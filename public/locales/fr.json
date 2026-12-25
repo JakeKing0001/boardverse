@@ -160,8 +160,6 @@
   "onlineMode": "Mode en ligne",
   "createGame": "Créer une partie",
   "findGame": "Trouver une partie",
-  "recentGames": "Parties récentes",
-  "players": "Joueurs",
   "joinGame": "Rejoindre la partie",
   "searchGame": "Rechercher une partie",
   "joinById": "Rejoindre avec l'ID",
@@ -388,5 +386,18 @@
   "challengeNotForced": "C’est mat, mais les Noirs avaient une meilleure défense. Cherchez le coup qui ne laisse pas le choix.",
   "challengeSaveError": "Défi résolu, mais l’enregistrement a échoué. Réessayez.",
   "engineCredit": "Le moteur est Stockfish 19, un logiciel libre sous licence GPL-3.0.",
-  "sourceCode": "Code source"
+  "sourceCode": "Code source",
+  "myGames": "Mes parties",
+  "myGamesIntro": "Parties en ligne terminées. Ouvrez-en une pour la revoir coup par coup et l'analyser.",
+  "myGamesLogin": "Connectez-vous pour voir vos parties en ligne terminées.",
+  "myGamesEmpty": "Aucune partie en ligne terminée.",
+  "playedWhite": "Avec les Blancs",
+  "playedBlack": "Avec les Noirs",
+  "openGames": "Parties en attente",
+  "reviewMoves": "Revoir les coups",
+  "reviewStart": "Position initiale",
+  "reviewFirst": "Aller au début",
+  "reviewPrevious": "Coup précédent",
+  "reviewNext": "Coup suivant",
+  "reviewLast": "Aller à la fin"
 }
