@@ -7,8 +7,8 @@ import { usePieceContext } from "./PieceContext";
 
 /** Da cambiare insieme ai testi `privacy…` dei file delle lingue. */
 const UPDATED_ON = new Date(2026, 11, 25);
-/** Indirizzo pubblico per le richieste sui dati. Finché è vuoto la riga non compare. */
-const CONTACT_EMAIL: string = "";
+/** Indirizzo pubblico per le richieste sui dati. */
+const CONTACT_EMAIL = "boardverse@proton.me";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -73,14 +73,12 @@ export default function PrivacyPage() {
 
           <Section id="privacy-rights" title={t.privacyRightsTitle}>
             <p>{t.privacyRightsText}</p>
-            {CONTACT_EMAIL && (
-              <p>
-                {t.privacyContact}{" "}
-                <a href={`mailto:${CONTACT_EMAIL}`} className="break-words font-semibold text-[var(--bv-primary)] underline underline-offset-4">
-                  {CONTACT_EMAIL}
-                </a>
-              </p>
-            )}
+            <p>
+              {t.privacyContact}{" "}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="break-words font-semibold text-[var(--bv-primary)] underline underline-offset-4">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
           </Section>
         </div>
       </main>

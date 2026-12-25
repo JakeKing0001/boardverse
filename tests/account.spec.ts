@@ -239,6 +239,7 @@ test('la pagina privacy si raggiunge dalla registrazione e segue la lingua scelt
   await expect(page).toHaveURL('/privacy');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Come usiamo i tuoi dati');
   await expect(page.getByRole('main')).toContainText('scheda «Dati personali», e scegli «Elimina account»');
+  await expect(page.getByRole('main').getByRole('link')).toHaveAttribute('href', 'mailto:boardverse@proton.me');
 
   await page.evaluate(() => localStorage.setItem('boardverse-guest-language', 'de'));
   await page.reload();
