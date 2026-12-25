@@ -48,6 +48,33 @@ test('senza rete il login non dà la colpa alle credenziali', async ({ page }) =
   await expect(page.locator('#email-error')).toHaveText('Credenziali non valide.');
 });
 
+test('quello che si scrive prima che la pagina sia pronta non va perso né finisce nell’indirizzo', async ({ page }) => {
+  let sent: Record<string, unknown> | undefined;
+  await answerAuth(page, 'token', (route) => {
+    sent = route.request().postDataJSON();
+    return { status: 400, body: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } };
+  });
+  // Gli script restano fermi finché il modulo non è compilato, come su una rete lenta.
+  let start = () => {};
+  const isTyped = new Promise<void>((resolve) => { start = resolve; });
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await isTyped;
+    await route.continue();
+  });
+  await page.goto('/login', { waitUntil: 'commit' });
+  await page.locator('#email').fill('anna@example.test');
+  await page.locator('#password').fill('Prova1!x');
+  await page.locator('#password').press('Enter');
+  const submit = page.getByRole('main').getByRole('button', { name: 'Accedi', exact: true });
+  await expect(submit).toBeDisabled();
+  start();
+
+  await submit.click();
+  await expect(page.locator('#email-error')).toHaveText('Credenziali non valide.');
+  expect(sent).toMatchObject({ email: 'anna@example.test', password: 'Prova1!x' });
+  expect(new URL(page.url()).search).toBe('');
+});
+
 test('la registrazione spiega gli errori e riconosce un’email già usata', async ({ page }) => {
   await answerAuth(page, 'signup', () => ({
     status: 422, body: { code: 422, error_code: 'user_already_exists', msg: 'User already registered' },

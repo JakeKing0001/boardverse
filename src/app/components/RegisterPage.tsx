@@ -9,6 +9,7 @@ import NavBar from "./NavBar";
 import { registerUser } from "../../../services/auth";
 import { getOwnProfile } from "../../../services/login";
 import { formatText } from "../../lib/formatText";
+import { readTyped, useIsReady } from "../../lib/hydration";
 import { getPasswordProblem } from "../../lib/passwordRules";
 import { usePieceContext } from "./PieceContext";
 
@@ -37,12 +38,18 @@ import { usePieceContext } from "./PieceContext";
  * @component
  */
 const RegisterPage = () => {
-  const [formData, setFormData] = useState({
-    name: "",
-    username: "", // Aggiunto campo username
-    email: "",
-    password: "",
-    confirmPassword: ""
+  // Chi scrive o preme il pulsante prima che la pagina sia pronta non perde il testo,
+  // e il browser non manda da solo il modulo con i dati nell'indirizzo.
+  const isReady = useIsReady();
+  const [formData, setFormData] = useState(() => {
+    const read = (id: string) => (isReady ? "" : readTyped(id));
+    return {
+      name: read("name"),
+      username: read("username"),
+      email: read("email"),
+      password: read("password"),
+      confirmPassword: read("confirmPassword"),
+    };
   });
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -206,7 +213,7 @@ const RegisterPage = () => {
               <div className="pt-2 md:col-span-2">
                 <button
                   type="submit"
-                  disabled={isLoading}
+                  disabled={isLoading || !isReady}
                   className="bv-button-primary w-full text-lg"
                 >
                   {isLoading ? (

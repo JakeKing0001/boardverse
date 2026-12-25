@@ -7,6 +7,7 @@ import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
 import { supabase } from "../../../lib/supabase";
+import { readTyped, useIsReady } from "../../lib/hydration";
 
 /**
  * LoginPage component renders the login form and handles user authentication.
@@ -32,8 +33,11 @@ import { supabase } from "../../../lib/supabase";
  * @returns {JSX.Element} The rendered login page component.
  */
 const LoginPage = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  // Chi scrive o preme il pulsante prima che la pagina sia pronta non perde il testo,
+  // e il browser non manda da solo il modulo con i dati nell'indirizzo.
+  const isReady = useIsReady();
+  const [email, setEmail] = useState(() => (isReady ? "" : readTyped("email")));
+  const [password, setPassword] = useState(() => (isReady ? "" : readTyped("password")));
   const [isLoading, setIsLoading] = useState(false);
   const { setIsLoggedIn, t, darkMode } = usePieceContext();
   const [rememberMe, setRememberMe] = useState(false);
@@ -209,7 +213,7 @@ const LoginPage = () => {
 
           <button
           type="submit"
-          disabled={isLoading}
+          disabled={isLoading || !isReady}
           className="bv-button-primary group relative w-full text-lg"
           >
           {isLoading ? (

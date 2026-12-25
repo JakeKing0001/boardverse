@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { TextField } from "./FormField";
 import NavBar from "./NavBar";
+import { readTyped, useIsReady } from "../../lib/hydration";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
 import { requestPasswordReset } from "../../../services/auth";
@@ -24,7 +25,10 @@ import { requestPasswordReset } from "../../../services/auth";
  * @returns {JSX.Element} The rendered ForgotPasswordPage component.
  */
 const ForgotPasswordPage = () => {
-  const [email, setEmail] = useState("");
+  // Chi scrive o preme il pulsante prima che la pagina sia pronta non perde il testo,
+  // e il browser non manda da solo il modulo con i dati nell'indirizzo.
+  const isReady = useIsReady();
+  const [email, setEmail] = useState(() => (isReady ? "" : readTyped("email")));
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +92,7 @@ const ForgotPasswordPage = () => {
 
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || !isReady}
                     className="bv-button-primary group relative w-full text-lg"
                   >
                   {isLoading ? (
