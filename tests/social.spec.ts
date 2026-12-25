@@ -314,3 +314,7 @@ test('un messaggio inviato mentre la chat si carica non sparisce', async ({ page
   await expect(chat.getByText('ci sei?')).toBeVisible();
   await expect(chat.getByText('arrivo')).toBeVisible();
 });
+
+test('un indirizzo di foto inventato risponde 404', async ({ request }) => {
+  expect((await request.get('/api/avatar/1/non-esiste')).status()).toBe(404);
+});

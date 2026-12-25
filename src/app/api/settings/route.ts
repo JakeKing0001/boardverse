@@ -111,7 +111,7 @@ export const POST = async (req: Request) => {
         auth_user_id,
         full_name,
         username,
-        avatar,
+        avatar:avatar_link,
         bio,
         location,
         birthdate,
