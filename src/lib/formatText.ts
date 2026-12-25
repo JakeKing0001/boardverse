@@ -10,12 +10,12 @@ export function localizeSan(san: string, letters: string) {
   return san.replace(/[KQRBN]/g, (letter) => letters["KQRBN".indexOf(letter)] ?? letter);
 }
 
-/** Durata con le due unità più grandi: `1 h 30 min`. */
-export function formatDuration(totalSeconds: number): string {
+/** Durata con le due unità più grandi: `1 h 30 min`. La sigla dei giorni cambia con la lingua. */
+export function formatDuration(totalSeconds: number, dayLetter: string): string {
     if (totalSeconds <= 0) return '0 s';
 
     const units = [
-        { seconds: 86_400, suffix: 'g' },
+        { seconds: 86_400, suffix: dayLetter },
         { seconds: 3_600, suffix: 'h' },
         { seconds: 60, suffix: 'min' },
         { seconds: 1, suffix: 's' },

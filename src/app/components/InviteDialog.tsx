@@ -58,7 +58,7 @@ export default function InviteDialog({ friend, onClose }: InviteDialogProps) {
                       onChange={() => setTime(seconds)}
                       className="sr-only"
                     />
-                    {formatDuration(seconds)}
+                    {formatDuration(seconds, t.dayLetter)}
                   </label>
                 ))}
               </div>

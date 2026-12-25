@@ -57,7 +57,8 @@ export default function Piece({ type }: PieceProps) {
         // eslint-disable-next-line @next/next/no-img-element
         <img
             src={pieceImageUrl(type)}
-            alt='piece'
+            // Il nome del pezzo lo dice la casella.
+            alt=""
             className={`w-4/5 h-4/5 object-contain user-select-none z-10 transition-transform duration-300 
             ${isActive ? 'transition-all' : 'transition-all'}`}
             onClick={isWhitePiece === "w" === isWhite ? handleClick : undefined}

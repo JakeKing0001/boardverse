@@ -173,7 +173,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       toast((
         <div>
           <p className="font-semibold">
-            {formatText(t.inviteReceived, { name: invite.name })} · {formatDuration(invite.time)}
+            {formatText(t.inviteReceived, { name: invite.name })} · {formatDuration(invite.time, t.dayLetter)}
           </p>
           <div className="mt-2 flex gap-2">
             <button type="button" className="bv-button-primary !min-h-10 !py-1.5 text-sm" onClick={() => answerInvite(invite, true)}>{t.accept}</button>

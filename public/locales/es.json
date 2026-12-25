@@ -111,7 +111,7 @@
   "errorPasswordNumber": "La contraseña debe contener al menos un número",
   "errorPasswordSpecial": "La contraseña debe contener al menos un carácter especial (!@#$%^&*)",
   "errorPasswordsMismatch": "Las contraseñas no coinciden",
-  "errorRegistrationFailed": "Registro fallido",
+  "errorRegistrationFailed": "No se pudo completar el registro. Inténtalo de nuevo en unos instantes.",
   "profileSettings": "Configuración de perfil",
   "manageProfilePreferences": "Administra tu perfil y preferencias de BoardVerse",
   "personalData": "Datos personales",
@@ -466,5 +466,16 @@
   "pageCrashedNote": "Prueba a recargarla.",
   "pageNotFound": "Página no encontrada",
   "pageNotFoundNote": "La dirección es incorrecta o la página se ha movido.",
-  "backHome": "Volver al inicio"
+  "backHome": "Volver al inicio",
+  "showPassword": "Mostrar la contraseña",
+  "hidePassword": "Ocultar la contraseña",
+  "errorEmailTaken": "Ya existe una cuenta con este correo. Inicia sesión o recupera la contraseña.",
+  "usernameAdjusted": "El nombre de usuario {wanted} ya estaba en uso, así que el tuyo es {name}. Puedes cambiarlo en los ajustes.",
+  "changePassword": "Cambiar contraseña",
+  "changePasswordNote": "Los demás dispositivos conectados a tu cuenta tendrán que iniciar sesión de nuevo.",
+  "currentPassword": "Contraseña actual",
+  "currentPasswordWrong": "La contraseña actual no es correcta.",
+  "passwordChanged": "Contraseña cambiada.",
+  "legalMove": "jugada posible",
+  "dayLetter": "d"
 }

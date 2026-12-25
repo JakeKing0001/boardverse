@@ -270,7 +270,7 @@ const OnlinePage = () => {
   const describeGame = (game: GameSummary) => {
     const host = allUsers.find(({ id }) => id === game.host_id);
     const rating = host?.ratings?.[getTimeCategory(game.time)];
-    return [host?.username && `${host.username}${rating ? ` (${rating})` : ''}`, formatDuration(game.time)]
+    return [host?.username && `${host.username}${rating ? ` (${rating})` : ''}`, formatDuration(game.time, t.dayLetter)]
       .filter(Boolean)
       .join(' · ');
   };
@@ -348,7 +348,7 @@ const OnlinePage = () => {
                   <li key={invite.gameId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
                       <strong className="block break-words text-lg">{formatText(t.inviteReceived, { name: invite.name })}</strong>
-                      <span className="text-sm text-[var(--bv-muted)]">{formatDuration(invite.time)} · {t.playedBlack}</span>
+                      <span className="text-sm text-[var(--bv-muted)]">{formatDuration(invite.time, t.dayLetter)} · {t.playedBlack}</span>
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => answerInvite(invite, true)} className="bv-button-primary text-sm">{t.accept}</button>
@@ -360,7 +360,7 @@ const OnlinePage = () => {
                   <li key={game.gameId} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
                       <strong className="block break-words text-lg">{game.title}</strong>
-                      <span className="text-sm text-[var(--bv-muted)]">{game.note} · {formatDuration(game.time)}</span>
+                      <span className="text-sm text-[var(--bv-muted)]">{game.note} · {formatDuration(game.time, t.dayLetter)}</span>
                     </div>
                     <Link href={chessboardUrl({ id: game.gameId, time: game.time })} className="bv-button-primary text-sm">
                       {t.openGame}
@@ -643,7 +643,7 @@ const OnlinePage = () => {
                     <p className="font-medium">{t.gameDetails || "Dettagli partita"}:</p>
                     <ul className="mt-2 space-y-1 text-sm opacity-80">
                       <li>• {t.mode}: {t[getTimeCategory(gameTime)]}</li>
-                      <li>• {t.timePerPlayer}: {formatDuration(gameTime)}</li>
+                      <li>• {t.timePerPlayer}: {formatDuration(gameTime, t.dayLetter)}</li>
                     </ul>
                   </div>
                 </div>

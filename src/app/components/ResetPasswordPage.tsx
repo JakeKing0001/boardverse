@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../lib/supabase";
+import { getPasswordProblem } from "../../lib/passwordRules";
+import { PasswordField } from "./FormField";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 
@@ -35,8 +37,9 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (password.length < 6) {
-      setError(t.errorPasswordTooShort);
+    const problem = getPasswordProblem(password);
+    if (problem) {
+      setError(t[problem]);
       return;
     }
     if (password !== confirmation) {
@@ -79,30 +82,22 @@ export default function ResetPasswordPage() {
 
           {linkState === "valid" && (
             <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
-              <div className="space-y-2">
-                <label htmlFor="new-password" className="block text-sm font-medium">{t.newPassword}</label>
-                <input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="bv-input w-full"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="confirm-password" className="block text-sm font-medium">{t.confirmPassword}</label>
-                <input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmation}
-                  onChange={(event) => setConfirmation(event.target.value)}
-                  className="bv-input w-full"
-                  required
-                />
-              </div>
+              <PasswordField
+                id="new-password"
+                label={t.newPassword}
+                value={password}
+                onChange={setPassword}
+                autoComplete="new-password"
+                required
+              />
+              <PasswordField
+                id="confirm-password"
+                label={t.confirmPassword}
+                value={confirmation}
+                onChange={setConfirmation}
+                autoComplete="new-password"
+                required
+              />
               {error && <p role="alert" className="text-sm text-[var(--bv-danger)]">{error}</p>}
               <button type="submit" disabled={isSaving} className="bv-button-primary w-full">
                 {isSaving ? t.savingPassword : t.savePassword}

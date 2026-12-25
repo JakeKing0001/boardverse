@@ -122,7 +122,7 @@ function CustomTimeForm({
                     <p className="mt-5 text-base text-[var(--bv-muted)]">
                         {t.timePerPlayer}
                         <strong className="mt-1 block text-3xl font-bold tabular-nums text-[var(--bv-text)]">
-                            {formatDuration(totalSeconds)}
+                            {formatDuration(totalSeconds, t.dayLetter)}
                         </strong>
                     </p>
 

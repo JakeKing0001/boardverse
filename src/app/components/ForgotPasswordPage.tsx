@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { TextField } from "./FormField";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
@@ -43,12 +44,12 @@ const ForgotPasswordPage = () => {
 
     try {
       await requestPasswordReset(email);
-      toast.success(t.emailSentTitle || "Email sent!");
+      toast.success(t.emailSentTitle);
       setIsSubmitted(true);
     } catch (err: unknown) {
       console.error("Reset password error:", err);
-      toast.error(t.errorSendingEmail || "Error sending email");
-      setError(t.errorSendingEmail || "Error sending email");
+      toast.error(t.errorSendingEmail);
+      setError(t.errorSendingEmail);
     } finally {
       setIsLoading(false);
     }
@@ -66,28 +67,25 @@ const ForgotPasswordPage = () => {
             {!isSubmitted ? (
               <>
                 <h1 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">
-                  {t.forgotPasswordTitle || "Recupero Password"}
+                  {t.forgotPasswordTitle}
                 </h1>
                 <p className="mb-6 text-[var(--bv-muted)]">
-                  {t.forgotPasswordDesc || "Inserisci il tuo indirizzo email per ricevere un link di recupero della password."}
+                  {t.forgotPasswordDesc}
                 </p>
                 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="space-y-2">
-                    <label htmlFor="email" className="block text-sm font-medium text-green-700">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      id="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      className="w-full px-4 py-3 bg-white/50 border border-green-200 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all"
-                      placeholder={t.yourEmail || "Inserisci la tua email"}
-                    />
-                  </div>
-                  
+                  <TextField
+                    id="email"
+                    type="email"
+                    label={t.email}
+                    value={email}
+                    onChange={setEmail}
+                    autoComplete="email"
+                    placeholder={t.yourEmail}
+                    error={error ?? undefined}
+                    required
+                  />
+
                   <button
                     type="submit"
                     disabled={isLoading}
@@ -99,21 +97,18 @@ const ForgotPasswordPage = () => {
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        {t.sending || "Invio in corso..."}
+                        {t.sending}
                       </span>
                     ) : (
                       <span className="relative">
-                        {t.sendRecoveryLink || "Invia link di recupero"}
+                        {t.sendRecoveryLink}
                       </span>
                     )}
                   </button>
-                  {error && (
-                    <p className="text-red-600 text-center mt-2 text-sm">{error}</p>
-                  )}
                 </form>
               </>
             ) : (
-              <div className="text-center">
+              <div role="status" className="text-center">
                 <div className="flex justify-center mb-6">
                   <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -121,20 +116,15 @@ const ForgotPasswordPage = () => {
                     </svg>
                   </div>
                 </div>
-                <h2 className="mb-4 text-2xl font-bold">{t.emailSentTitle || "Password reimpostata"}</h2>
-                <p className="mb-6 text-[var(--bv-muted)]">
+                <h2 className="mb-4 text-2xl font-bold">{t.emailSentTitle}</h2>
+                <p className="text-[var(--bv-muted)]">
                   {t.emailSentDesc.replace('{email}', email)}
                 </p>
-                <Link href="/login">
-                  <button className="inline-flex items-center justify-center px-6 py-2 text-sm font-medium text-green-700 bg-green-100 rounded-full hover:bg-green-200 transition-colors">
-                    {t.backToLogin}
-                  </button>
-                </Link>
               </div>
             )}
             
             <div className="mt-6 text-center">
-              <p className="text-sm text-green-700">
+              <p className="text-sm">
                 <Link href="/login" className="font-semibold text-[var(--bv-primary)]">
                   {t.backToLogin}
                 </Link>

@@ -97,7 +97,7 @@ export default function SideBar() {
                             <Avatar src={user.avatar} size={40} className="h-10 w-10 rounded-xl object-cover" />
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-black">{user.username}</p>
-                                <p className="text-xs text-[var(--bv-muted)]">Online</p>
+                                <p className="text-xs text-[var(--bv-muted)]">{t.online}</p>
                             </div>
                             <span className="ml-auto h-2.5 w-2.5 rounded-full bg-emerald-400 ring-4 ring-emerald-400/10" />
                         </div>

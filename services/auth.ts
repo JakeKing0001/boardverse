@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { createPasswordChecker, supabase } from '../lib/supabase';
 
 /**
  * Sends a POST request to register a new user.
@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase';
  *   - password: User’s chosen password
  *   - username: User’s chosen username
  *
- * @throws {Error} If the network request fails or the response status is not in the 200–299 range.
+ * @throws {AuthError} With the Supabase `code`, for example `user_already_exists`.
  *
  * @returns {Promise<any>} The parsed JSON response from the server.
  */
@@ -20,14 +20,14 @@ export const registerUser = async (formData: { name: string; email: string; pass
     options: {
       emailRedirectTo: `${window.location.origin}/login`,
       data: {
-        full_name: formData.name,
-        username: formData.username,
+        full_name: formData.name.trim(),
+        username: formData.username.trim(),
       },
     },
   });
 
   if (error) {
-    throw new Error(error.message);
+    throw error;
   }
 
   return data;
@@ -115,4 +115,34 @@ export const requestPasswordReset = async (email: string) => {
   if (error) {
     throw new Error(error.message);
   }
+};
+
+/**
+ * Changes the password of the signed-in user after checking the current one.
+ *
+ * The check runs on a throwaway client, so the open session is left alone.
+ * Every other device is then signed out.
+ */
+export const changePassword = async (
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<'changed' | 'wrong_password' | 'same_password' | 'failed'> => {
+  const checker = createPasswordChecker();
+  const { error: checkError } = await checker.auth.signInWithPassword({ email, password: currentPassword });
+  if (checkError) {
+    if (checkError.status === 400) return 'wrong_password';
+    console.error('Password check error:', checkError.message);
+    return 'failed';
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (!error) {
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'others' });
+    if (signOutError) console.error('Unable to sign out the other devices:', signOutError.message);
+    return 'changed';
+  }
+  if (error.code === 'same_password') return 'same_password';
+  console.error('Password update error:', error.message);
+  return 'failed';
 };

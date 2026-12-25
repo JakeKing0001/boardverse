@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Avatar from './Avatar';
+import ChangePassword from './ChangePassword';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import { settingsUser } from '../../../services/auth';
@@ -258,6 +259,11 @@ export default function ProfileSettings() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (profileData && !profileData.username.trim()) {
+      setActiveTab('personal');
+      toast.error(t.errorUsernameRequired);
+      return;
+    }
     setIsLoading(true);
 
     try {
@@ -304,6 +310,8 @@ export default function ProfileSettings() {
             {/* Tabs */}
             <div className="bv-tabs m-3">
               <button
+                type="button"
+                aria-pressed={activeTab === 'personal'}
                 onClick={() => setActiveTab('personal')}
                 className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'personal'
                   ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
@@ -312,6 +320,8 @@ export default function ProfileSettings() {
                 {t.personalData}
               </button>
               <button
+                type="button"
+                aria-pressed={activeTab === 'notifications'}
                 onClick={() => setActiveTab('notifications')}
                 className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'notifications'
                   ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
@@ -320,6 +330,8 @@ export default function ProfileSettings() {
                 {t.notifications}
               </button>
               <button
+                type="button"
+                aria-pressed={activeTab === 'privacy'}
                 onClick={() => setActiveTab('privacy')}
                 className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'privacy'
                   ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
@@ -328,6 +340,8 @@ export default function ProfileSettings() {
                 {t.privacy}
               </button>
               <button
+                type="button"
+                aria-pressed={activeTab === 'preferences'}
                 onClick={() => setActiveTab('preferences')}
                 className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'preferences'
                   ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
@@ -349,12 +363,12 @@ export default function ProfileSettings() {
                         <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-md">
                           <Avatar src={profileData?.avatar} size={128} className="w-full h-full object-cover" />
                         </div>
-                        <label className={`px-4 py-2 ${darkMode ? 'bg-slate-700 text-white' : 'bg-green-100 text-green-700'} rounded-full cursor-pointer hover:${darkMode ? 'bg-slate-600' : 'bg-green-200'} transition-colors text-sm font-medium`}>
+                        <label className="bv-button-secondary relative cursor-pointer text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bv-focus)]">
                           {t.changeAvatar}
                           <input
                             type="file"
                             accept="image/*"
-                            className="hidden"
+                            className="sr-only"
                             onChange={handleAvatarChange}
                           />
                         </label>
@@ -371,6 +385,7 @@ export default function ProfileSettings() {
                               type="text"
                               id="name"
                               name="name"
+                              maxLength={100}
                               value={profileData?.name || ''}
                               onChange={handleChange}
                               className={`w-full px-4 py-2 ${darkMode ? 'bg-slate-700 text-white border-slate-600 focus:ring-slate-300' : 'bg-white/50 border-green-200 focus:ring-green-500'} rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all`}
@@ -385,6 +400,7 @@ export default function ProfileSettings() {
                               type="text"
                               id="username"
                               name="username"
+                              maxLength={40}
                               value={profileData?.username || ''}
                               onChange={handleChange}
                               className={`w-full px-4 py-2 ${darkMode ? 'bg-slate-700 text-white border-slate-600 focus:ring-slate-300' : 'bg-white/50 border-green-200 focus:ring-green-500'} rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all`}
@@ -414,6 +430,7 @@ export default function ProfileSettings() {
                           <textarea
                             id="bio"
                             name="bio"
+                            maxLength={500}
                             rows={3}
                             value={profileData?.bio || ''}
                             onChange={handleChange}
@@ -430,6 +447,7 @@ export default function ProfileSettings() {
                               type="text"
                               id="location"
                               name="location"
+                              maxLength={100}
                               value={profileData?.location || ''}
                               onChange={handleChange}
                               className={`w-full px-4 py-2 ${darkMode ? 'bg-slate-700 text-white border-slate-600 focus:ring-slate-300' : 'bg-white/50 border-green-200 focus:ring-green-500'} rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all`}
@@ -444,6 +462,7 @@ export default function ProfileSettings() {
                               type="date"
                               id="birthdate"
                               name="birthdate"
+                              max={new Date().toISOString().slice(0, 10)}
                               value={profileData?.birthdate || ''}
                               onChange={handleChange}
                               className={`w-full px-4 py-2 ${darkMode ? 'bg-slate-700 text-white border-slate-600 focus:ring-slate-300' : 'bg-white/50 border-green-200 focus:ring-green-500'} rounded-lg focus:ring-2 focus:border-transparent outline-none transition-all`}
@@ -747,6 +766,7 @@ export default function ProfileSettings() {
               </form>
             </div>
           </div>
+          {activeTab === 'personal' && user?.email && <ChangePassword email={user.email} />}
         </div>
       </main>
     </div>

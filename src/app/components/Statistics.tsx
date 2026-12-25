@@ -322,9 +322,9 @@ function StatCard({
     <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className={`text-sm font-semibold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{label}</p>
+          <p className="text-sm font-semibold text-[var(--bv-muted)]">{label}</p>
           <p className={`mt-2 text-3xl font-black tabular-nums ${colors.value}`}>{value}</p>
-          <p className={`mt-1 text-xs ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{note}</p>
+          <p className="mt-1 text-xs text-[var(--bv-muted)]">{note}</p>
         </div>
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${colors.icon}`}>
           <Icon className="h-5 w-5" />
@@ -355,7 +355,7 @@ function ChartCard({
         </span>
         <div>
           <h2 className="font-black sm:text-lg">{title}</h2>
-          <p className={`text-sm ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{description}</p>
+          <p className="text-sm text-[var(--bv-muted)]">{description}</p>
         </div>
       </div>
       {children}
@@ -382,9 +382,9 @@ function InsightCard({
         <Icon className="h-6 w-6" />
       </span>
       <div>
-        <p className={`text-sm font-semibold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>{title}</p>
+        <p className="text-sm font-semibold text-[var(--bv-muted)]">{title}</p>
         <p className="mt-0.5 text-xl font-black tabular-nums">{value}</p>
-        <p className={`text-xs ${darkMode ? 'text-slate-500' : 'text-slate-500'}`}>{note}</p>
+        <p className="text-xs text-[var(--bv-muted)]">{note}</p>
       </div>
     </article>
   );

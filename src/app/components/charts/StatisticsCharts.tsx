@@ -82,8 +82,9 @@ export const PerformancePieChart = React.memo(function PerformancePieChart({
 
   return (
     <ResponsiveContainer width="100%" height={260}>
-      <PieChart>
-        <Pie data={pieData} cx="50%" cy="50%" innerRadius={66} outerRadius={98} paddingAngle={total > 0 ? 3 : 0} dataKey="value" stroke="none">
+      {/* I numeri sono già scritti nella legenda sotto: per i lettori di schermo il disegno è un doppione. */}
+      <PieChart accessibilityLayer={false} aria-hidden="true">
+        <Pie rootTabIndex={-1} data={pieData} cx="50%" cy="50%" innerRadius={66} outerRadius={98} paddingAngle={total > 0 ? 3 : 0} dataKey="value" stroke="none">
           {pieData.map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.color} />
           ))}

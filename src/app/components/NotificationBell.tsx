@@ -53,7 +53,7 @@ export default function NotificationBell() {
               {inbox.invites.map((invite) => (
                 <li key={invite.gameId} className="py-3">
                   <p className="font-semibold">{formatText(t.inviteReceived, { name: invite.name })}</p>
-                  <p className="text-sm text-[var(--bv-muted)]">{formatDuration(invite.time)} · {t.playedBlack}</p>
+                  <p className="text-sm text-[var(--bv-muted)]">{formatDuration(invite.time, t.dayLetter)} · {t.playedBlack}</p>
                   {renderAnswers((accept) => { close(); void answerInvite(invite, accept); })}
                 </li>
               ))}

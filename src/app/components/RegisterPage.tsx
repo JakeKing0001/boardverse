@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
+import { PasswordField, TextField } from "./FormField";
 import NavBar from "./NavBar";
 import { registerUser } from "../../../services/auth";
+import { getOwnProfile } from "../../../services/login";
+import { formatText } from "../../lib/formatText";
+import { getPasswordProblem } from "../../lib/passwordRules";
 import { usePieceContext } from "./PieceContext";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
 
 /**
  * RegisterPage component renders a user registration form with responsive design and animated background.
@@ -13,7 +18,7 @@ import { EyeIcon, EyeOffIcon } from "lucide-react";
  * Features:
  * - Collects user information: full name, username, email, password, and password confirmation.
  * - Validates input fields with custom error messages (using translations from context).
- * - Shows/hides password fields with toggleable eye icons.
+ * - Tells the player when the chosen username was taken and the database assigned another one.
  * - Displays loading spinner during registration process.
  * - Handles responsive layout for small and large screens.
  * - Provides animated and decorative background elements.
@@ -28,8 +33,6 @@ import { EyeIcon, EyeOffIcon } from "lucide-react";
  * - `formData`: Stores form input values.
  * - `errors`: Stores validation error messages for each field.
  * - `isLoading`: Indicates if the registration process is ongoing.
- * - `isSmallScreen`: Tracks if the screen is small for responsive layout.
- * - `showPassword` / `showConfirmPassword`: Toggles visibility of password fields.
  * 
  * @component
  */
@@ -42,10 +45,7 @@ const RegisterPage = () => {
     confirmPassword: ""
   });
   const [isLoading, setIsLoading] = useState(false);
-  const [isSmallScreen, setIsSmallScreen] = useState(false);
-
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const router = useRouter();
 
   const { t, darkMode } = usePieceContext();
 
@@ -60,24 +60,6 @@ const RegisterPage = () => {
 
   const [errors, setErrors] = useState<Errors>({});
 
-  // Gestione della responsività
-  useEffect(() => {
-    const handleResize = () => {
-      setIsSmallScreen(window.innerWidth < 768);
-    };
-
-    // Set iniziale
-    handleResize();
-
-    // Listener per il ridimensionamento
-    window.addEventListener('resize', handleResize);
-
-    // Pulizia
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
   useEffect(() => {
     const style = document.getElementById("check-border-style");
     if (style) {
@@ -85,20 +67,9 @@ const RegisterPage = () => {
     }
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target as HTMLInputElement;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-
-    // Reset error for this field
-    if (errors[name]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: ""
-      }));
-    }
+  const setField = (name: keyof typeof formData) => (value: string) => {
+    setFormData((previous) => ({ ...previous, [name]: value }));
+    setErrors((previous) => ({ ...previous, [name]: undefined }));
   };
 
   const validate = () => {
@@ -110,34 +81,27 @@ const RegisterPage = () => {
 
     if (!formData.username.trim()) {
       newErrors.username = `${t.errorUsernameRequired}`;
-    } else if (formData.username.length < 3) {
+    } else if (formData.username.trim().length < 3) {
       newErrors.username = `${t.errorUsernameTooShort}`;
     }
 
     if (!formData.email.trim()) {
       newErrors.email = `${t.errorEmailRequired}`;
-    } else if (!/^\S+@\S+\.\S+$/.test(formData.email)) {
+    } else if (!/^\S+@\S+\.\S+$/.test(formData.email.trim())) {
       newErrors.email = `${t.errorEmailInvalid}`;
     }
 
-    if (!formData.password) {
-      newErrors.password = `${t.errorPasswordRequired}`;
-    } else if (formData.password.length < 6) {
-      newErrors.password = `${t.errorPasswordTooShort}`;
-    } else if (!/[A-Z]/.test(formData.password)) {
-      newErrors.password = `${t.errorPasswordUppercase}`;
-    } else if (!/[0-9]/.test(formData.password)) {
-      newErrors.password = `${t.errorPasswordNumber}`;
-    } else if (!/[!@#$%^&*]/.test(formData.password)) {
-      newErrors.password = `${t.errorPasswordSpecial}`;
-    }
+    const passwordProblem = getPasswordProblem(formData.password);
+    if (passwordProblem) newErrors.password = t[passwordProblem];
 
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = `${t.errorPasswordsMismatch}`;
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const firstWrong = Object.keys(newErrors)[0];
+    if (firstWrong) document.getElementById(firstWrong)?.focus();
+    return !firstWrong;
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -150,11 +114,24 @@ const RegisterPage = () => {
     setIsLoading(true);
 
     try {
-      const registration = await registerUser(formData);
-      window.location.href = registration.session ? "/" : "/login?confirmation=pending";
+      const { session } = await registerUser(formData);
+      if (!session) {
+        router.push("/login?confirmation=pending");
+        return;
+      }
+
+      // Se il nome era preso il database ne assegna uno simile: va detto subito.
+      const wanted = formData.username.trim();
+      const profile = await getOwnProfile(session.user.id).catch(() => null);
+      if (profile?.username && profile.username !== wanted) {
+        toast(formatText(t.usernameAdjusted, { wanted, name: profile.username }), { duration: 9_000 });
+      }
+      router.push("/");
     } catch (error) {
       console.error("Errore nella registrazione:", error);
-      setErrors(prev => ({ ...prev, email: `${t.errorRegistrationFailed}` }));
+      const code = (error as { code?: string }).code;
+      const isEmailTaken = code === "user_already_exists" || code === "email_exists";
+      setErrors({ email: isEmailTaken ? t.errorEmailTaken : t.errorRegistrationFailed });
     } finally {
       setIsLoading(false);
     }
@@ -166,141 +143,67 @@ const RegisterPage = () => {
         <NavBar current={-1} />
       </div>
       <main className="bv-auth-page">
-        <div className="relative flex flex-col items-center justify-center w-full px-4 md:px-0">
+        <div className="relative flex flex-col items-center justify-center w-full">
           {/* Container principale */}
           <div className="bv-glass bv-auth-card bv-auth-card-wide z-10 text-[var(--bv-text)]">
             <h1 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
               {t.joinBoardverse}
             </h1>
 
-            <form onSubmit={handleSubmit} className={`${isSmallScreen ? 'space-y-4' : 'grid grid-cols-2 gap-x-6 gap-y-4'}`}>
-              {/* Nome */}
-              <div className={`space-y-1 ${isSmallScreen ? '' : 'col-span-1'}`}>
-                <label htmlFor="name" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-                  {t.fullName}
-                </label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 text-white' : 'bg-white/50'} border ${errors.name ? 'border-red-300' : 'border-green-200'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all`}
-                  placeholder={t.yourName}
-                />
-                {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
-              </div>
-
-              {/* Username */}
-              <div className={`space-y-1 ${isSmallScreen ? '' : 'col-span-1'}`}>
-                <label htmlFor="username" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-                  {t.username}
-                </label>
-                <input
-                  type="text"
-                  id="username"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 text-white' : 'bg-white/50'} border ${errors.username ? 'border-red-300' : 'border-green-200'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all`}
-                  placeholder={t.yourUsername}
-                />
-                {errors.username && <p className="text-red-500 text-xs mt-1">{errors.username}</p>}
-              </div>
-
-              {/* Email */}
-              <div className={`space-y-1 ${isSmallScreen ? '' : 'col-span-2'}`}>
-                <label htmlFor="email" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-                  {t.email}
-                </label>
-                <input
-                  type="email"
+            <form onSubmit={handleSubmit} noValidate className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+              <TextField
+                id="name"
+                label={t.fullName}
+                value={formData.name}
+                onChange={setField("name")}
+                autoComplete="name"
+                maxLength={100}
+                placeholder={t.yourName}
+                error={errors.name}
+              />
+              <TextField
+                id="username"
+                label={t.username}
+                value={formData.username}
+                onChange={setField("username")}
+                autoComplete="username"
+                maxLength={40}
+                placeholder={t.yourUsername}
+                error={errors.username}
+              />
+              <div className="md:col-span-2">
+                <TextField
                   id="email"
-                  name="email"
+                  type="email"
+                  label={t.email}
                   value={formData.email}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 text-white' : 'bg-white/50'} border ${errors.email ? 'border-red-300' : 'border-green-200'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all`}
+                  onChange={setField("email")}
+                  autoComplete="email"
                   placeholder={t.yourEmail}
+                  error={errors.email}
                 />
-                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
               </div>
-
-              {/* Password */}
-              <div className={`space-y-1 ${isSmallScreen ? '' : 'col-span-1'}`}>
-                <label htmlFor="password" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-                  {t.password}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    id="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 text-white' : 'bg-white/50'} border ${errors.password ? 'border-red-300' : 'border-green-200'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all pr-12`}
-                    placeholder={t.yourPassword}
-                  />
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xl text-gray-500"
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? (
-                      // Occhio aperto
-                      <EyeIcon className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 0c0 3.866-4.477 7-10 7S1 15.866 1 12s4.477-7 10-7 10 3.134 10 7z" />
-                      </EyeIcon>
-                    ) : (
-                      // Occhio barrato
-                      <EyeOffIcon className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-5.523 0-10-3.134-10-7a9.956 9.956 0 012.458-6.617m2.122-2.122A9.956 9.956 0 0112 5c5.523 0 10 3.134 10 7 0 1.657-.672 3.182-1.825 4.425M15 12a3 3 0 11-6 0 3 3 0 016 0zm-6.364 6.364L4 20m16 0l-1.636-1.636" />
-                      </EyeOffIcon>
-                    )}
-                  </button>
-                </div>
-                {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
-              </div>
-
-              {/* Conferma Password */}
-              <div className={`space-y-1 ${isSmallScreen ? '' : 'col-span-1'}`}>
-                <label htmlFor="confirmPassword" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-                  {t.confirmPassword}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 text-white' : 'bg-white/50'} border ${errors.confirmPassword ? 'border-red-300' : 'border-green-200'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all pr-12`}
-                    placeholder={t.confirmYourPassword}
-                  />
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xl text-gray-500"
-                    onClick={() => setShowConfirmPassword((v) => !v)}
-                  >
-                    {showConfirmPassword ? (
-                      // Occhio aperto
-                      <EyeIcon className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0zm6 0c0 3.866-4.477 7-10 7S1 15.866 1 12s4.477-7 10-7 10 3.134 10 7z" />
-                      </EyeIcon>
-                    ) : (
-                      // Occhio barrato
-                      <EyeOffIcon className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-5.523 0-10-3.134-10-7a9.956 9.956 0 012.458-6.617m2.122-2.122A9.956 9.956 0 0112 5c5.523 0 10 3.134 10 7 0 1.657-.672 3.182-1.825 4.425M15 12a3 3 0 11-6 0 3 3 0 016 0zm-6.364 6.364L4 20m16 0l-1.636-1.636" />
-                      </EyeOffIcon>
-                    )}
-                  </button>
-                </div>
-                {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
-              </div>
+              <PasswordField
+                id="password"
+                label={t.password}
+                value={formData.password}
+                onChange={setField("password")}
+                autoComplete="new-password"
+                placeholder={t.yourPassword}
+                error={errors.password}
+              />
+              <PasswordField
+                id="confirmPassword"
+                label={t.confirmPassword}
+                value={formData.confirmPassword}
+                onChange={setField("confirmPassword")}
+                autoComplete="new-password"
+                placeholder={t.confirmYourPassword}
+                error={errors.confirmPassword}
+              />
 
               {/* Pulsante di invio */}
-              <div className={`pt-2 ${isSmallScreen ? '' : 'col-span-2'}`}>
+              <div className="pt-2 md:col-span-2">
                 <button
                   type="submit"
                   disabled={isLoading}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { PasswordField, TextField } from "./FormField";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
@@ -36,7 +37,6 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const { setIsLoggedIn, t, darkMode } = usePieceContext();
   const [rememberMe, setRememberMe] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [showConfirmationNotice, setShowConfirmationNotice] = useState(false);
   const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
@@ -58,13 +58,7 @@ const LoginPage = () => {
     setRememberMe(e.target.checked);
   };
 
-  interface Errors {
-    [key: string]: string | undefined;
-    email?: string;
-    password?: string;
-  }
-
-  const [errors, setErrors] = useState<Errors>({});
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const style = document.getElementById("check-border-style");
@@ -76,7 +70,7 @@ const LoginPage = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
-    setErrors({});
+    setError("");
     setConfirmationRequired(false);
 
     try {
@@ -97,17 +91,19 @@ const LoginPage = () => {
         setTimeout(() => { window.location.href = '/'; }, 500);
       } else if (error?.code === 'email_not_confirmed') {
         toast.error(t.emailNotConfirmed);
-        setErrors((prev) => ({ ...prev, email: t.emailNotConfirmed }));
+        setError(t.emailNotConfirmed);
         setConfirmationRequired(true);
       } else {
-        toast.error(t.invalidCredentials);
-        setErrors((prev) => ({ ...prev, email: t.invalidCredentials }));
+        // Solo una risposta 400 parla delle credenziali: senza rete o con troppi tentativi il motivo è un altro.
+        const message = error?.status === 400 ? t.invalidCredentials : t.loginFailed;
+        toast.error(message);
+        setError(message);
       }
 
     } catch (error) {
       console.error('Errore nel login:', error);
       toast.error(t.loginFailed);
-      setErrors(prev => ({ ...prev, email: t.loginFailed }));
+      setError(t.loginFailed);
     } finally {
       setIsLoading(false);
     }
@@ -156,25 +152,17 @@ const LoginPage = () => {
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-2">
-          <label htmlFor="email" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-            {t.email}
-          </label>
-          <input
-            type="email"
+          <TextField
             id="email"
+            type="email"
+            label={t.email}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={`w-full px-4 py-3 ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white/50 border-green-200 text-slate-900'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all`}
+            onChange={setEmail}
+            autoComplete="email"
             placeholder={t.yourEmail}
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? "login-error" : undefined}
+            error={error}
+            required
           />
-          {errors.email && (
-            <p id="login-error" className="text-sm text-red-500" role="alert">
-              {errors.email}
-            </p>
-          )}
           {confirmationRequired && (
             <button
               type="button"
@@ -187,42 +175,17 @@ const LoginPage = () => {
           )}
           </div>
 
-            <div className="space-y-2 relative">
-            <label htmlFor="password" className={`block text-sm font-medium ${darkMode ? 'text-white' : 'text-green-700'}`}>
-              {t.password}
-            </label>
-            <input
-              type={showPassword ? "text" : "password"}
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className={`w-full px-4 py-3 pr-12 ${darkMode ? 'bg-slate-700 border-slate-600 text-white' : 'bg-white/50 border-green-200 text-slate-900'} rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition-all`}
-              placeholder={t.yourPassword}
-            />
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute top-14 right-4 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
-              aria-label={showPassword ? "Nascondi password" : "Mostra password"}
-            >
-              {showPassword ? (
-              // Occhio aperto
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-              ) : (
-              // Occhio barrato
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.269-2.943-9.543-7a9.956 9.956 0 012.293-3.95m2.1-2.1A9.956 9.956 0 0112 5c4.478 0 8.269 2.943 9.543 7a9.973 9.973 0 01-4.422 5.568M15 12a3 3 0 11-6 0 3 3 0 016 0zm-6.364 6.364L19.07 4.93" />
-              </svg>
-              )}
-            </button>
-            </div>
+          <PasswordField
+            id="password"
+            label={t.password}
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            placeholder={t.yourPassword}
+            required
+          />
 
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center">
             <input
             id="remember-me"

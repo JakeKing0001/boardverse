@@ -85,7 +85,7 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
         {game.ratingChange !== null && <span className="tabular-nums text-[var(--bv-muted)]"> {changeFormat.format(game.ratingChange)}</span>}
       </span>
       <span className="text-sm text-[var(--bv-muted)]">
-        {game.playedWhite ? t.playedWhite : t.playedBlack} · {formatDuration(game.time)} · {dateFormat.format(new Date(game.playedAt))}
+        {game.playedWhite ? t.playedWhite : t.playedBlack} · {formatDuration(game.time, t.dayLetter)} · {dateFormat.format(new Date(game.playedAt))}
       </span>
     </li>
   );

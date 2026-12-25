@@ -883,6 +883,17 @@ li + li > .bv-row {
   isolation: isolate;
 }
 
+/* Bordo scuro e chiaro insieme: si vede su ogni casella e in ogni tema. */
+.board-square:focus-visible {
+  outline: 3px solid #0f1714;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px #ffffff;
+}
+
+.board-square.is-selected:focus-visible {
+  box-shadow: inset 0 0 0 7px rgb(250 204 21);
+}
+
 .board-square-day-light {
   background: #ecd9b6;
 }

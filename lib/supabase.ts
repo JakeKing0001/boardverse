@@ -43,3 +43,13 @@ export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     storage: authStorage,
   },
 });
+
+/** Client usa e getta: verifica una password senza toccare la sessione aperta. */
+export const createPasswordChecker = () => createClient(supabaseUrl, supabasePublishableKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    storageKey: 'boardverse-password-check',
+  },
+});

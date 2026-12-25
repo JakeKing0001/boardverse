@@ -107,7 +107,7 @@
   "errorPasswordNumber": "Password must contain at least one number",
   "errorPasswordSpecial": "Password must contain at least one special character (!@#$%^&*)",
   "errorPasswordsMismatch": "Passwords do not match",
-  "errorRegistrationFailed": "Registration failed",
+  "errorRegistrationFailed": "Sign-up failed. Try again shortly.",
   "profileSettings": "Profile Settings",
   "manageProfilePreferences": "Manage your profile and BoardVerse preferences",
   "personalData": "Personal Data",
@@ -466,5 +466,16 @@
   "pageCrashedNote": "Try reloading it.",
   "pageNotFound": "Page not found",
   "pageNotFoundNote": "The address is wrong or the page has moved.",
-  "backHome": "Back to home"
+  "backHome": "Back to home",
+  "showPassword": "Show the password",
+  "hidePassword": "Hide the password",
+  "errorEmailTaken": "There is already an account with this email. Sign in or recover your password.",
+  "usernameAdjusted": "The username {wanted} was already taken, so yours is {name}. You can change it in the settings.",
+  "changePassword": "Change password",
+  "changePasswordNote": "Other devices signed in to your account will have to sign in again.",
+  "currentPassword": "Current password",
+  "currentPasswordWrong": "The current password is not correct.",
+  "passwordChanged": "Password changed.",
+  "legalMove": "possible move",
+  "dayLetter": "d"
 }

@@ -17,14 +17,14 @@ interface ChessTimerProps {
   serverOffset?: number;
 }
 
-const formatClock = (time: number) => {
+const formatClock = (time: number, dayLetter: string) => {
   const safeTime = Math.max(0, time);
   const days = Math.floor(safeTime / 86_400);
   const hours = Math.floor((safeTime % 86_400) / 3_600);
   const minutes = Math.floor((safeTime % 3_600) / 60);
   const seconds = safeTime % 60;
 
-  if (days > 0) return `${days}g ${String(hours).padStart(2, '0')}h`;
+  if (days > 0) return `${days} ${dayLetter} ${String(hours).padStart(2, '0')}h`;
   if (hours > 0) {
     return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
@@ -42,6 +42,7 @@ function TimerCard({
   value: number;
   active: boolean;
 }) {
+  const { t } = usePieceContext();
   const isBlackCard = color === 'black';
   return (
     <div
@@ -56,7 +57,7 @@ function TimerCard({
         {label}
       </div>
       <time className="mt-1.5 block font-mono text-xl font-black tabular-nums sm:text-2xl">
-        {formatClock(value)}
+        {formatClock(value, t.dayLetter)}
       </time>
     </div>
   );

@@ -210,6 +210,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const [engineFailed, setEngineFailed] = useState(false);
 
     const [shouldRotate, setShouldRotate] = useState(false);
+    /** Casella raggiungibile con Tab; dentro la scacchiera ci si muove con le frecce. */
+    const [keyboardSquare, setKeyboardSquare] = useState<string | null>(null);
 
     useEffect(() => {
         const savedView = window.localStorage.getItem('boardverse-board-view');
@@ -751,6 +753,27 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
         await handleLocalBoardClick(square);
     }
 
+    function handleBoardKey(event: React.KeyboardEvent<HTMLDivElement>) {
+        const cells = Array.from(event.currentTarget.children) as HTMLElement[];
+        const index = cells.indexOf(event.target as HTMLElement);
+        if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+
+        if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            void handleSquareClick(cells[index].id);
+            return;
+        }
+        // Durante la revisione le frecce scorrono le mosse.
+        if (isReviewing) return;
+        const column = index % 8;
+        const next = event.key === 'ArrowLeft' && column > 0 ? index - 1
+            : event.key === 'ArrowRight' && column < 7 ? index + 1
+                : event.key === 'ArrowUp' ? index - 8
+                    : event.key === 'ArrowDown' ? index + 8 : index;
+        if (event.key.startsWith('Arrow')) event.preventDefault();
+        if (next !== index) cells[next]?.focus();
+    }
+
     const shownBoard = shownPosition ? parseFenBoard(shownPosition.fen) : board;
     const shownInCheck = shownPosition ? shownPosition.isCheck : isInCheck;
     const isWhiteToMove = shownPosition ? shownPosition.fen.split(' ')[1] === 'w' : isWhite;
@@ -773,10 +796,20 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     : squareId === reviewed.bestFrom || squareId === reviewed.bestTo ? 'is-review-best'
                         : squareId === reviewed.from || squareId === reviewed.to ? 'is-review-played' : '';
                 const isCheckedKing = shownInCheck && shownBoard[i][j] === (isWhiteToMove ? 'K' : 'k');
+                const piece = shownBoard[i][j];
+                const pieceName = piece
+                    ? `, ${t[`piece_${piece.toLowerCase()}`]} (${piece === piece.toUpperCase() ? t.white : t.black})`
+                    : '';
+                const isLegalTarget = legalMoveTargets.some((target) => target.square === squareId);
                 squares.push(
                     <div
                         key={squareId}
                         id={squareId}
+                        role="button"
+                        tabIndex={(keyboardSquare ?? (role === 'guest' ? 'e7' : 'e2')) === squareId ? 0 : -1}
+                        aria-label={`${squareId}${pieceName}${isLegalTarget ? `, ${t.legalMove}` : ''}`}
+                        aria-pressed={selectedPiece === squareId}
+                        onFocus={() => setKeyboardSquare(squareId)}
                         className={`board-square relative aspect-square w-full flex items-center justify-center transition-effect ${
                             darkMode
                                 ? isLightSquare ? 'board-square-night-light' : 'board-square-night-dark'
@@ -933,7 +966,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 {mode === "online" && (
                     <div className={boardView === '3d'
                         ? 'board-3d-player-stack'
-                        : 'flex justify-center gap-4 pb-4 pl-14 sm:gap-6 sm:pl-0 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
+                        : 'flex justify-center gap-2 pb-4 pl-12 sm:gap-6 sm:pl-0 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
 
                         {/* Nero */}
                         <div className={boardView === '3d'
@@ -942,18 +975,18 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             <Avatar
                                 src={guestUser?.avatar}
                                 size={56}
-                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-full border-2 sm:border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
-                                <span className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
+                                <span title={blackName} className="board-player-name max-w-28 truncate text-sm">{blackName}</span>
                                 {guestRating && (
                                     <span aria-label={`${t.rating} ${guestRating}`} className="text-sm font-semibold tabular-nums">{guestRating}</span>
                                 )}
                             </span>
                         </div>
 
-                        <span className="self-center text-xl font-bold text-[var(--bv-muted)]">vs</span>
+                        <span className="self-center text-sm font-bold text-[var(--bv-muted)] sm:text-xl">vs</span>
 
                         {/* Bianco */}
                         <div className={boardView === '3d'
@@ -962,11 +995,11 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             <Avatar
                                 src={hostUser?.avatar}
                                 size={56}
-                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-10 w-10 xl:h-14 xl:w-14'} rounded-full border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-full border-2 sm:border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
-                                <span className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
+                                <span title={whiteName} className="board-player-name max-w-28 truncate text-sm">{whiteName}</span>
                                 {hostRating && (
                                     <span aria-label={`${t.rating} ${hostRating}`} className="text-sm font-semibold tabular-nums">{hostRating}</span>
                                 )}
@@ -1028,7 +1061,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                                 aria-hidden={boardView !== '2d'}
                                 className={`board-frame relative w-full aspect-square rounded-xl border-[clamp(6px,1.2vw,12px)] p-0 border-[var(--bv-board-frame)] bg-[var(--bv-board-frame)] ${boardView === '2d' ? '' : 'hidden'}`}
                             >
-                                <div className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden">
+                                <div role="group" aria-label={t.boardView2D} onKeyDown={handleBoardKey} className="absolute inset-0 grid-chess grid-cols-8 grid-rows-8 overflow-hidden">
                                     {squares}
                                 </div>
                             </div>

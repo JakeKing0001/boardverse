@@ -77,7 +77,7 @@ export default function MyGames() {
               </span>
             )}
             <span className="block text-sm text-[var(--bv-muted)]">
-              {playedWhite ? t.playedWhite : t.playedBlack} · {formatDuration(game.time)} · {dateFormat.format(new Date(game.created_at))}
+              {playedWhite ? t.playedWhite : t.playedBlack} · {formatDuration(game.time, t.dayLetter)} · {dateFormat.format(new Date(game.created_at))}
             </span>
           </span>
           <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--bv-muted)]" />
