@@ -11,6 +11,7 @@ import React, {
     type Dispatch,
     type SetStateAction,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import { debugLog } from '../../../lib/debug';
 import { supabase } from '../../../lib/supabase';
 import it from '../../../public/locales/it.json'
@@ -23,6 +24,7 @@ import type {
     Friendship,
     UserProfile,
 } from '../../types/domain';
+import { isRecoverySession, RECOVERY_PATH } from '../../lib/recoverySession';
 import AppSkeleton from './AppSkeleton';
 
 type Translation = Record<string, string>;
@@ -178,7 +180,7 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
 
         supabase.auth.getSession()
             .then(({ data: { session } }) => {
-                if (active) setIsLoggedIn(Boolean(session));
+                if (active) setIsLoggedIn(Boolean(session) && !isRecoverySession(session));
             })
             .catch((error) => {
                 console.error('Failed to restore the authentication session:', error);
@@ -190,7 +192,7 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             if (active) {
-                setIsLoggedIn(Boolean(session));
+                setIsLoggedIn(Boolean(session) && !isRecoverySession(session));
                 setAuthReady(true);
             }
         });
@@ -200,6 +202,15 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
             subscription.unsubscribe();
         };
     }, []);
+
+    // Chi lascia la pagina di recupero senza salvare non resta collegato all'account.
+    const pathname = usePathname();
+    useEffect(() => {
+        if (pathname === RECOVERY_PATH) return;
+        void supabase.auth.getSession().then(({ data: { session } }) => {
+            if (isRecoverySession(session)) return supabase.auth.signOut({ scope: 'local' });
+        });
+    }, [pathname]);
 
     useEffect(() => {
         let active = true;

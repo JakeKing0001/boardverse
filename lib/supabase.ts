@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isRecoverySession } from '../src/lib/recoverySession';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabasePublishableKey =
@@ -11,6 +12,15 @@ if (!supabaseUrl || !supabasePublishableKey) {
   );
 }
 
+/** A recovery link opens a session that ends with its tab, whatever "remember me" says. */
+const isRecoveryValue = (value: string) => {
+  try {
+    return isRecoverySession(JSON.parse(value));
+  } catch {
+    return false;
+  }
+};
+
 const authStorage =
   typeof window === 'undefined'
     ? undefined
@@ -19,7 +29,7 @@ const authStorage =
           return sessionStorage.getItem(key) ?? localStorage.getItem(key);
         },
         setItem(key: string, value: string) {
-          const remember = localStorage.getItem('rememberMe') === 'true';
+          const remember = localStorage.getItem('rememberMe') === 'true' && !isRecoveryValue(value);
           const selectedStorage = remember ? localStorage : sessionStorage;
           const otherStorage = remember ? sessionStorage : localStorage;
           otherStorage.removeItem(key);

@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../lib/supabase";
+import { getOwnProfile } from "../../../services/login";
+import { formatText } from "../../lib/formatText";
 import { getPasswordProblem } from "../../lib/passwordRules";
+import { isRecoverySession } from "../../lib/recoverySession";
 import { PasswordField } from "./FormField";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
@@ -14,12 +17,14 @@ type LinkState = "checking" | "valid" | "invalid";
 
 /**
  * Pagina aperta dal link di recupero. Supabase legge la sessione dall'indirizzo:
- * se manca, il link è scaduto o è già stato usato.
+ * se manca, il link è scaduto o è già stato usato. Chi è già entrato con la password
+ * la cambia dalle impostazioni, dove serve quella attuale.
  */
 export default function ResetPasswordPage() {
   const { t } = usePieceContext();
   const router = useRouter();
   const [linkState, setLinkState] = useState<LinkState>("checking");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
@@ -27,9 +32,19 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) setLinkState(data.session ? "valid" : "invalid");
-    });
+    const checkLink = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session || !isRecoverySession(session)) {
+        if (active) setLinkState("invalid");
+        return;
+      }
+      // Senza il nome la password si cambia lo stesso.
+      const profile = await getOwnProfile(session.user.id).catch(() => null);
+      if (!active) return;
+      setUsername(profile?.username ?? "");
+      setLinkState("valid");
+    };
+    void checkLink();
     return () => {
       active = false;
     };
@@ -69,7 +84,11 @@ export default function ResetPasswordPage() {
       </div>
       <main className="bv-auth-page">
         <div className="bv-glass bv-auth-card text-[var(--bv-text)]" aria-busy={linkState === "checking"}>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t.newPasswordTitle}</h1>
+          {linkState !== "checking" && (
+            <h1 className="text-2xl [overflow-wrap:anywhere] font-bold tracking-tight md:text-3xl">
+              {username ? formatText(t.newPasswordFor, { name: username }) : t.newPasswordTitle}
+            </h1>
+          )}
 
           {linkState === "invalid" && (
             <>

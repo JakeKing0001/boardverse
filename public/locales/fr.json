@@ -314,6 +314,7 @@
   "errorDecliningRequest": "Impossible de refuser la demande d'ami",
   "errorSendingEmail": "L'e-mail n'a pas pu être envoyé. Réessaie dans quelques instants.",
   "newPasswordTitle": "Choisis un nouveau mot de passe",
+  "newPasswordFor": "Nouveau mot de passe pour {name}",
   "newPassword": "Nouveau mot de passe",
   "savePassword": "Enregistrer le mot de passe",
   "savingPassword": "Enregistrement...",

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { openOnlineGame } from './onlineBackend';
+import { ME, openOnlineGame } from './onlineBackend';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
@@ -273,4 +273,87 @@ test('la pagina privacy si raggiunge dalla registrazione e segue la lingua scelt
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wie deine Daten verwendet werden');
   await expect(page.getByRole('main')).toContainText('25. Dezember 2026');
   await expect(page.getByRole('main')).not.toContainText(/[{}]/);
+});
+
+/** Apre il link di recupero di un account in inglese e con il tema scuro. */
+async function openRecoveryLink(page: Page) {
+  const requests: string[] = [];
+  const user = { id: 'auth-anna', aud: 'authenticated', email: 'anna@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+  await page.route(/\/(auth|rest)\/v1\//, (route) => {
+    const method = route.request().method();
+    const { pathname, search } = new URL(route.request().url());
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    requests.push(`${method} ${pathname.replace(/^.*\/v1\//, '')}${pathname.endsWith('/logout') ? search : ''}`);
+    if (pathname.endsWith('/logout')) return route.fulfill({ status: 204, headers: CORS });
+    if (pathname.endsWith('/auth/v1/user')) return route.fulfill({ headers: CORS, json: user });
+    if (pathname.endsWith('/rest/v1/users')) return route.fulfill({ headers: CORS, json: { ...ME, language: 'en', theme: 'dark' } });
+    return route.fulfill({ headers: CORS, json: [] });
+  });
+
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const now = Math.floor(Date.now() / 1_000);
+  const token = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user.id, exp: now + 3_600, amr: [{ method: 'otp', timestamp: now }] })}.firma`;
+  await page.goto('/about');
+  await page.evaluate(() => localStorage.setItem('rememberMe', 'true'));
+  await page.goto(`/reset-password#access_token=${token}&expires_at=${now + 3_600}&expires_in=3600&refresh_token=finto&token_type=bearer&type=recovery`);
+  await expect(page.getByRole('heading', { name: `Nuova password per ${ME.username}` })).toBeVisible();
+  return requests;
+}
+
+const savedSessions = (page: Page) => page.evaluate(() => (
+  [localStorage, sessionStorage].map((storage) => Object.keys(storage).filter((key) => key.endsWith('-auth-token')).length)
+));
+
+test('il link di recupero dice di chi è la password ma non apre l’account', async ({ page }) => {
+  const requests = await openRecoveryLink(page);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await expect(page.getByRole('button', { name: 'Lingua e tema' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Notifiche' })).toHaveCount(0);
+  // Anche con «Ricordami» la sessione finisce chiudendo la scheda.
+  expect(await savedSessions(page)).toEqual([0, 1]);
+
+  await page.locator('#new-password').fill('Prova1!xy');
+  await page.locator('#confirm-password').fill('Prova1!xy');
+  await page.getByRole('button', { name: 'Salva la password' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(requests).toContain('PUT user');
+  expect(requests).toContain('POST logout?scope=global');
+  expect(requests).not.toContain('POST rpc/check_in');
+  expect(await savedSessions(page)).toEqual([0, 0]);
+});
+
+test('chi lascia il recupero senza salvare non resta collegato', async ({ page }) => {
+  const requests = await openRecoveryLink(page);
+
+  await page.getByRole('link', { name: 'BoardVerse home' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => savedSessions(page)).toEqual([0, 0]);
+  expect(requests).toContain('POST logout?scope=local');
+  expect(requests).not.toContain('PUT user');
+
+  await page.goto('/reset-password');
+  await expect(page.getByText('Il link di recupero è scaduto')).toBeVisible();
+});
+
+test('il sito aperto in un’altra scheda non interrompe il recupero', async ({ page, context }) => {
+  const other = await context.newPage();
+  await other.goto('/about', { waitUntil: 'networkidle' });
+  await openRecoveryLink(page);
+
+  // L'altra scheda viene avvisata della nuova sessione, ma non è sua e non la chiude.
+  await other.getByRole('link', { name: 'BoardVerse home' }).click();
+  await expect(other).toHaveURL(/\/$/);
+  await expect(other.getByRole('button', { name: 'Lingua e tema' })).toBeVisible();
+  expect(await savedSessions(page)).toEqual([0, 1]);
+  await expect(page.locator('#new-password')).toBeVisible();
+});
+
+test('senza link la pagina di recupero non cambia la password di chi è già entrato', async ({ page }) => {
+  await openOnlineGame(page, { path: '/reset-password' });
+
+  await expect(page.getByText('Il link di recupero è scaduto')).toBeVisible();
+  await expect(page.locator('#new-password')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Il tuo profilo' })).toBeVisible();
 });

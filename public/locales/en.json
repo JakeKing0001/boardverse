@@ -314,6 +314,7 @@
   "errorDecliningRequest": "Could not decline the friend request",
   "errorSendingEmail": "The email could not be sent. Try again shortly.",
   "newPasswordTitle": "Choose a new password",
+  "newPasswordFor": "New password for {name}",
   "newPassword": "New password",
   "savePassword": "Save password",
   "savingPassword": "Saving...",

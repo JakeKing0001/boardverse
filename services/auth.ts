@@ -1,4 +1,5 @@
 import { createPasswordChecker, supabase } from '../lib/supabase';
+import { RECOVERY_PATH } from '../src/lib/recoverySession';
 
 /**
  * Sends a POST request to register a new user.
@@ -114,7 +115,7 @@ export const settingsUser = async (formData: {
  */
 export const requestPasswordReset = async (email: string) => {
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/reset-password`,
+    redirectTo: `${window.location.origin}${RECOVERY_PATH}`,
   });
 
   if (error) {

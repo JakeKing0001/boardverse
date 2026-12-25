@@ -314,6 +314,7 @@
   "errorDecliningRequest": "Errore nel rifiutare la richiesta di amicizia",
   "errorSendingEmail": "Non è stato possibile inviare l'email. Riprova tra poco.",
   "newPasswordTitle": "Scegli una nuova password",
+  "newPasswordFor": "Nuova password per {name}",
   "newPassword": "Nuova password",
   "savePassword": "Salva la password",
   "savingPassword": "Salvataggio in corso...",

@@ -314,6 +314,7 @@
   "errorDecliningRequest": "Die Freundschaftsanfrage konnte nicht abgelehnt werden",
   "errorSendingEmail": "Die E-Mail konnte nicht gesendet werden. Versuch es gleich noch einmal.",
   "newPasswordTitle": "Neues Passwort wählen",
+  "newPasswordFor": "Neues Passwort für {name}",
   "newPassword": "Neues Passwort",
   "savePassword": "Passwort speichern",
   "savingPassword": "Wird gespeichert...",
