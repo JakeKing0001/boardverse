@@ -138,7 +138,12 @@ export async function openOnlineGame(
     return reply(route, row, 201);
   });
 
+  // Il primo riepilogo non dà avvisi: chi cambia i dati prima che arrivi non ne vedrebbe nessuno.
+  const firstCheckIn = page.waitForResponse((response) => (
+    response.url().endsWith('/rpc/check_in') && response.request().method() === 'POST'
+  ));
   await page.goto(path ?? `/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
+  await firstCheckIn;
   if (!path) await expect(page.getByRole('region', { name: 'Azioni della partita' })).toBeVisible();
   return backend;
 }
