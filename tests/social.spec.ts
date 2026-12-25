@@ -1,0 +1,184 @@
+import { expect, test } from '@playwright/test';
+import { GAME_ID, ME, OPPONENT, REMATCH_ID, openOnlineGame } from './onlineBackend';
+
+const FRIEND = { id: OPPONENT.id, name: OPPONENT.username, online: true, lastSeen: null };
+const FRIENDSHIPS = { friendships: [{ id: 5, user_id: ME.id, friend_id: OPPONENT.id }] };
+const RANKED = [
+  { id: 2, username: 'bruno', rating: 1216, wins: 1, losses: 0, draws: 2, position: 1 },
+  { id: 1, username: 'anna', rating: 1184, wins: 0, losses: 1, draws: 2, position: 2 },
+];
+const PLAYER = {
+  id: 2, username: 'bruno', fullName: null, avatar: null, bio: 'Gioco la Siciliana', location: 'Torino',
+  createdAt: '2025-03-01T10:00:00Z', online: false, lastSeen: '2026-12-20T18:30:00Z', rating: 1216,
+  wins: 1, losses: 0, draws: 2, position: 1, relation: 'none',
+  games: [{ id: GAME_ID, opponentId: null, opponentName: null, playedWhite: true, result: 'win', ratingChange: 16, time: 600, playedAt: '2026-12-20T18:30:00Z' }],
+};
+
+test('un amico si invita dalla sua riga e la sala d’attesa mostra il rifiuto', async ({ page }) => {
+  let invited: unknown;
+  const backend = await openOnlineGame(page, {
+    path: '/friends',
+    game: { guest_id: null, invited_id: OPPONENT.id, status: 'waiting', is_private: true },
+    inbox: { friends: [FRIEND] },
+    tables: FRIENDSHIPS,
+    rpc: { invite_friend: (body) => { invited = body; return GAME_ID; }, cancel_waiting_game: () => null },
+  });
+  const row = page.getByRole('list', { name: 'I miei amici' }).getByRole('listitem');
+  await expect(row.getByText('Online')).toBeVisible();
+  await row.getByRole('button', { name: 'Invita' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Invita bruno' });
+  await dialog.getByText('15 min').click();
+  await dialog.getByRole('button', { name: "Manda l'invito" }).click();
+  await page.waitForURL(`**/chessboard?mode=online&gameId=${GAME_ID}&time=900`);
+  expect(invited).toEqual({ friend_user_id: OPPONENT.id, game_seconds: 900 });
+  await expect(page.getByRole('heading', { name: 'In attesa di bruno' })).toBeVisible();
+
+  backend.game.invite_declined = true;
+  await backend.sync();
+  await expect(page.getByRole('heading', { name: "bruno ha rifiutato l'invito" })).toBeVisible();
+  await page.getByRole('button', { name: 'Annulla la partita' }).click();
+  await page.waitForURL('**/online');
+  expect(backend.calls).toContain('cancel_waiting_game');
+});
+
+test('un invito arriva come avviso, resta nella campanella e accettato apre la partita', async ({ page }) => {
+  let answer: unknown;
+  const backend = await openOnlineGame(page, {
+    path: '/friends',
+    playAs: 'black',
+    rpc: { answer_game_invite: (body) => { answer = body; } },
+  });
+  await expect(page.getByRole('button', { name: 'Notifiche', exact: true })).toBeVisible();
+  backend.inbox = { invites: [{ gameId: GAME_ID, name: 'bruno', time: 600 }] };
+  await backend.sync();
+  await expect(page.getByText('bruno ti invita a giocare · 10 min')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Notifiche: 1' }).click();
+  const panel = page.getByRole('heading', { name: 'Notifiche' }).locator('..');
+  await expect(panel.getByText('bruno ti invita a giocare')).toBeVisible();
+  await panel.getByRole('button', { name: 'Accetta' }).click();
+  await page.waitForURL(`**/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
+  expect(answer).toEqual({ target_game_id: GAME_ID, accept: true });
+});
+
+test('con gli avvisi spenti niente numeri, ma la campanella elenca lo stesso', async ({ page }) => {
+  await openOnlineGame(page, {
+    path: '/friends',
+    inbox: { invites: [{ gameId: GAME_ID, name: 'bruno', time: 600 }], unread: [{ friendId: 2, name: 'bruno', count: 3 }] },
+    tables: { users: [{ ...ME, notifications_app: false }] },
+  });
+  await page.getByRole('button', { name: 'Notifiche', exact: true }).click();
+  await expect(page.getByText('bruno ti invita a giocare')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chat amici', exact: true })).toBeVisible();
+});
+
+test('la richiesta di amicizia parte dalla ricerca e gli errori si vedono', async ({ page }) => {
+  let refuse = true;
+  await openOnlineGame(page, { path: '/friends', rpc: { send_friend_request: () => 'sent' } });
+  await page.route('**/rpc/send_friend_request', (route) => (
+    refuse && route.request().method() === 'POST'
+      ? route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, json: { message: 'rifiutata' } })
+      : route.fallback()
+  ));
+  await page.getByRole('button', { name: 'Aggiungi amici' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trova amici' });
+  await dialog.getByLabel('Cerca per nome utente').fill('bru');
+  await dialog.getByRole('button', { name: 'Cerca' }).click();
+  await dialog.getByRole('button', { name: "Chiedi l'amicizia" }).click();
+  await expect(page.getByText('La richiesta di amicizia non è partita. Riprova.')).toBeVisible();
+
+  refuse = false;
+  await dialog.getByRole('button', { name: "Chiedi l'amicizia" }).click();
+  await expect(page.getByText('Richiesta di amicizia inviata a bruno')).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test('i messaggi non letti si contano e aprire la chat li segna letti', async ({ page }) => {
+  const backend = await openOnlineGame(page, {
+    path: '/friends',
+    inbox: { friends: [FRIEND], unread: [{ friendId: 2, name: 'bruno', count: 2 }] },
+    tables: FRIENDSHIPS,
+  });
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { conversations: [{ friend_id: 2, last_message: 'ciao', last_sent_at: '2026-12-24T10:00:00Z', unread_count: 2 }] } }));
+  await page.route(/\/api\/messages/, (route) => {
+    if (route.request().method() === 'PATCH') backend.inbox = { friends: [FRIEND] };
+    return route.fulfill({ json: { messages: [{ id: 1, sender_id: 2, receiver_id: 1, text: { content: 'ciao' }, sent_at: '2026-12-24T10:00:00Z' }], nextCursor: null } });
+  });
+  await page.getByRole('button', { name: 'Chat amici: 2' }).click();
+  await page.getByRole('dialog', { name: 'Chat amici' }).getByRole('button', { name: /bruno/ }).click();
+  await expect(page.getByRole('dialog', { name: 'bruno' }).getByText('ciao')).toBeVisible();
+  await expect(page.getByLabel('Chat amici', { exact: true })).toBeVisible();
+});
+
+test('la classifica mostra posizioni e la propria riga, anche solo tra amici', async ({ page }) => {
+  const asked: unknown[] = [];
+  await openOnlineGame(page, {
+    path: '/leaderboard',
+    rpc: {
+      get_leaderboard: (body) => {
+        asked.push(body.only_friends);
+        return body.only_friends
+          ? { total: 0, players: [], me: null, hasPlayed: false }
+          : { total: 2, players: RANKED, me: RANKED[1], hasPlayed: true };
+      },
+    },
+  });
+  const rows = page.getByRole('table', { name: 'Classifica' }).getByRole('row');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText(/1\s*bruno\s*1216\s*1\/2\/0/);
+  await expect(rows.nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(rows.nth(1).getByRole('link', { name: 'bruno' })).toHaveAttribute('href', '/player/2');
+
+  await page.getByRole('button', { name: 'Amici', exact: true }).click();
+  await expect(page.getByText('Entri in classifica quando finisci la tua prima partita online.')).toBeVisible();
+  expect(asked.at(-1)).toBe(true);
+});
+
+test('chi non ha un profilo pubblico sa perché manca dalla classifica', async ({ page }) => {
+  await openOnlineGame(page, {
+    path: '/leaderboard',
+    rpc: { get_leaderboard: () => ({ total: 1, players: RANKED.slice(0, 1), me: null, hasPlayed: true }) },
+  });
+  await expect(page.getByText(/Non compari in questa classifica perché il tuo profilo non è pubblico/)).toBeVisible();
+});
+
+test('la classifica senza account invita ad accedere', async ({ page }) => {
+  await page.goto('/leaderboard');
+  await expect(page.getByText('Accedi per vedere la classifica.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Accedi' })).toHaveAttribute('href', '/login');
+});
+
+test('il profilo di un giocatore mostra partite e richiesta di amicizia', async ({ page }) => {
+  const player = { ...PLAYER };
+  await openOnlineGame(page, {
+    path: '/player/2',
+    rpc: { get_player_profile: () => player, send_friend_request: () => { player.relation = 'sent'; return 'sent'; } },
+  });
+  await expect(page.getByRole('heading', { name: 'bruno' })).toBeVisible();
+  await expect(page.getByText('Gioco la Siciliana')).toBeVisible();
+  await expect(page.getByText(/Ultimo accesso: 20 dic 2026/)).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Vittoria · Profilo privato +16' })).toBeVisible();
+  await page.getByRole('button', { name: "Chiedi l'amicizia" }).click();
+  await expect(page.getByText("Hai già chiesto l'amicizia.")).toBeVisible();
+});
+
+test('un profilo che non si può vedere lo dice', async ({ page }) => {
+  await openOnlineGame(page, { path: '/player/2', rpc: { get_player_profile: () => null } });
+  await expect(page.getByRole('heading', { name: 'Profilo non visibile' })).toBeVisible();
+});
+
+test('dalla pagina online si torna alle proprie partite aperte', async ({ page }) => {
+  await page.route('**/api/games?*', (route) => route.fulfill({ json: { games: [], nextCursor: null } }));
+  await openOnlineGame(page, {
+    path: '/online',
+    inbox: {
+      games: [{ gameId: GAME_ID, name: 'bruno', time: 600, myTurn: true }],
+      waiting: [{ gameId: REMATCH_ID, name: 'Serale', invitedName: null, declined: false, time: 300 }],
+    },
+  });
+  const own = page.getByRole('region', { name: 'Le tue partite aperte' });
+  await expect(own.getByText('Tocca a te · 10 min')).toBeVisible();
+  await expect(own.getByText('In attesa di un avversario · 5 min')).toBeVisible();
+  await expect(own.getByRole('link', { name: 'Apri' }).first()).toHaveAttribute('href', `/chessboard?mode=online&gameId=${GAME_ID}&time=600`);
+});

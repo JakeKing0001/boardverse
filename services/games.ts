@@ -97,6 +97,24 @@ export const getGame = async (gameId: string): Promise<GameSummary | null> => {
 
 type GameAction = 'resign_game' | 'offer_draw' | 'decline_draw' | 'request_rematch' | 'claim_timeout';
 
+/** Crea una partita privata riservata a un amico, che gioca con il Nero. */
+export const inviteFriend = async (friendId: number, seconds: number): Promise<string> => {
+  const { data, error } = await supabase.rpc('invite_friend', { friend_user_id: friendId, game_seconds: seconds });
+  if (error) throw error;
+  return data as string;
+};
+
+export const answerGameInvite = async (gameId: string, accept: boolean): Promise<void> => {
+  const { error } = await supabase.rpc('answer_game_invite', { target_game_id: gameId, accept });
+  if (error) throw error;
+};
+
+/** Ritira una partita in cui non è ancora entrato nessuno. */
+export const cancelWaitingGame = async (gameId: string): Promise<void> => {
+  const { error } = await supabase.rpc('cancel_waiting_game', { target_game_id: gameId });
+  if (error) throw error;
+};
+
 /** Abbandono, patta, tempo e rivincita: il database controlla chi gioca e chi può farlo. */
 export const runGameAction = async (action: GameAction, gameId: string): Promise<void> => {
   const { error } = await supabase.rpc(action, { target_game_id: gameId });

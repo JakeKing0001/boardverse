@@ -20,7 +20,8 @@ export interface UserStatistics {
   averageGameDurationSeconds: number;
   experiencePoints: number;
   rating: number;
-  ranking: number;
+  /** Posizione nella classifica Elo; nullo per chi non ne fa parte. */
+  ranking: number | null;
   totalPlayers: number;
   monthly: MonthlyStatistic[];
   weekly: WeeklyStatistic[];
@@ -37,8 +38,8 @@ export const emptyStatistics: UserStatistics = {
   averageGameDurationSeconds: 0,
   experiencePoints: 0,
   rating: 1200,
-  ranking: 1,
-  totalPlayers: 1,
+  ranking: null,
+  totalPlayers: 0,
   monthly: [],
   weekly: [],
 };

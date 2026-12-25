@@ -1,3 +1,4 @@
+import { NotificationsProvider } from "./components/Notifications";
 import { PieceProvider } from "./components/PieceContext";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
@@ -60,7 +61,7 @@ export default function RootLayout({
       <body className={`${geist.variable} font-sans antialiased`}>
         <Toaster />
         <PieceProvider>
-          {children}
+          <NotificationsProvider>{children}</NotificationsProvider>
         </PieceProvider>
       </body>
     </html>

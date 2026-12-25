@@ -63,9 +63,7 @@ export const POST = async (req: Request) => {
     }
 
     const booleanFields = [
-      'notifications_email',
       'notifications_app',
-      'newsletter',
       'game_invites',
       'friend_requests',
       'show_online_status',
@@ -89,9 +87,7 @@ export const POST = async (req: Request) => {
         bio,
         location,
         birthdate,
-        notifications_email: body.notifications_email,
         notifications_app: body.notifications_app,
-        newsletter: body.newsletter,
         game_invites: body.game_invites,
         friend_requests: body.friend_requests,
         profile_visibility: body.profile_visibility,
@@ -113,9 +109,7 @@ export const POST = async (req: Request) => {
         bio,
         location,
         birthdate,
-        notifications_email,
         notifications_app,
-        newsletter,
         game_invites,
         friend_requests,
         profile_visibility,

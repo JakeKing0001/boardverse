@@ -26,7 +26,7 @@ const normalizeLanguage = (language?: string | null) => {
  * 
  * This component allows users to:
  * - View and edit personal information (name, username, bio, location, birthdate, avatar).
- * - Configure notification preferences (email, app, newsletter, game invites, friend requests).
+ * - Configure notification preferences (app, game invites, friend requests).
  * - Adjust privacy settings (profile visibility, online status, play history, friend requests).
  * - Set application preferences (language, theme, color blind mode, text size).
  * 
@@ -70,9 +70,7 @@ export default function ProfileSettings() {
     bio: string;
     location: string;
     birthdate: string;
-    notifications_email: boolean;
     notifications_app: boolean;
-    newsletter: boolean;
     game_invites: boolean;
     friend_requests: boolean;
     profile_visibility: string;
@@ -95,9 +93,7 @@ export default function ProfileSettings() {
         bio: user.bio || '',
         location: user.location || '',
         birthdate: user.birthdate || '',
-        notifications_email: user.notifications_email || false,
         notifications_app: user.notifications_app || false,
-        newsletter: user.newsletter || false,
         game_invites: user.game_invites || false,
         friend_requests: user.friend_requests || false,
         profile_visibility: user.profile_visibility || 'public',
@@ -128,14 +124,8 @@ export default function ProfileSettings() {
         let actualFieldName = '';
 
         switch (`${category}.${field}`) {
-          case 'notifications.email':
-            actualFieldName = 'notifications_email';
-            break;
           case 'notifications.app':
             actualFieldName = 'notifications_app';
-            break;
-          case 'notifications.newsletter':
-            actualFieldName = 'newsletter';
             break;
           case 'notifications.gameInvites':
             actualFieldName = 'game_invites';
@@ -198,14 +188,8 @@ export default function ProfileSettings() {
         let actualFieldName = '';
 
         switch (`${category}.${field}`) {
-          case 'notifications.email':
-            actualFieldName = 'notifications_email';
-            break;
           case 'notifications.app':
             actualFieldName = 'notifications_app';
-            break;
-          case 'notifications.newsletter':
-            actualFieldName = 'newsletter';
             break;
           case 'notifications.gameInvites':
             actualFieldName = 'game_invites';
@@ -486,23 +470,6 @@ export default function ProfileSettings() {
                     <div className={`divide-y ${darkMode ? 'divide-slate-700' : 'divide-green-100'}`}>
                       <div className="py-3 flex items-center justify-between">
                         <div>
-                          <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.emailNotifications}</h4>
-                          <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.emailNotificationsDesc}</p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            name="notifications.email"
-                            checked={profileData?.notifications_email || false}
-                            onChange={handleCheckboxChange}
-                            className="sr-only peer"
-                          />
-                          <div className={`w-11 h-6 ${darkMode ? 'bg-slate-600 peer-focus:ring-slate-300' : 'bg-gray-200 peer-focus:ring-green-500'} peer-focus:outline-none peer-focus:ring-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${darkMode ? 'peer-checked:bg-slate-900' : 'peer-checked:bg-green-600'}`}></div>
-                        </label>
-                      </div>
-
-                      <div className="py-3 flex items-center justify-between">
-                        <div>
                           <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.appNotifications}</h4>
                           <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.appNotificationsDesc}</p>
                         </div>
@@ -511,23 +478,6 @@ export default function ProfileSettings() {
                             type="checkbox"
                             name="notifications.app"
                             checked={profileData?.notifications_app || false}
-                            onChange={handleCheckboxChange}
-                            className="sr-only peer"
-                          />
-                          <div className={`w-11 h-6 ${darkMode ? 'bg-slate-600 peer-focus:ring-slate-300' : 'bg-gray-200 peer-focus:ring-green-500'} peer-focus:outline-none peer-focus:ring-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all ${darkMode ? 'peer-checked:bg-slate-900' : 'peer-checked:bg-green-600'}`}></div>
-                        </label>
-                      </div>
-
-                      <div className="py-3 flex items-center justify-between">
-                        <div>
-                          <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-green-800'}`}>{t.newsletter}</h4>
-                          <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-green-600'} mt-1`}>{t.newsletterDesc}</p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            name="notifications.newsletter"
-                            checked={profileData?.newsletter || false}
                             onChange={handleCheckboxChange}
                             className="sr-only peer"
                           />
@@ -593,6 +543,7 @@ export default function ProfileSettings() {
                           <option value="friends">{t.visibilityFriends}</option>
                           <option value="private">{t.visibilityPrivate}</option>
                         </select>
+                        <p className="mt-2 text-xs leading-5 text-[var(--bv-muted)]">{t.visibilityNote}</p>
                       </div>
 
                       <div className={`${darkMode ? 'divide-slate-700' : 'divide-green-100'} divide-y`}>

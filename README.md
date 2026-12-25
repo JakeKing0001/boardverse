@@ -41,6 +41,8 @@ captures, castling, check and the last move receive distinct visual feedback.
 - **Games refereed by the database:** PL/pgSQL functions check every online move, detect mate, draws and lost time, and update an Elo rating. Clients cannot write results.
 - **Post-game analysis and daily puzzle:** Stockfish marks inaccuracies, mistakes and blunders with the better move; one puzzle a day is shared by every player, with a streak.
 - **Game history:** finished online games are listed under My games and reopen on the board, 2D or 3D, to step through the moves and run the analysis. Row level security limits them to the two players.
+- **Friends, invites and presence:** friend requests, game invites with a chosen time, unread messages and turns to play reach the bell and the chat icon. One `check_in` call per minute records the visit and returns all of it; realtime events trigger it sooner.
+- **Leaderboard and player pages:** Elo ranking over public profiles or among friends. Profile visibility, online status, game history and friend requests follow each player's privacy settings, applied in the database.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
 - **Chess engine in the browser:** Stockfish 19 (WebAssembly, 1.8 MB) runs in a Web Worker for the AI opponent and the analysis, with no engine server. Only the worker is allowed to run WebAssembly by the content security policy.

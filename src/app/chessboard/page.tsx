@@ -1,12 +1,14 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import App from "../components/App";
 import { usePieceContext } from "../components/PieceContext";
 import { supabase } from "../../../lib/supabase";
-import { getGame } from "../../../services/games";
+import { cancelWaitingGame, getGame } from "../../../services/games";
+import { formatText } from "../../lib/formatText";
 import type { GameSummary } from "../../types/domain";
 
 
@@ -16,14 +18,15 @@ import type { GameSummary } from "../../types/domain";
  * This component:
  * - Reads query parameters from the URL to determine the game mode, game ID, time, FEN challenge, and check moves.
  * - For online games, fetches the game data from Supabase and subscribes to real-time updates for the game.
- * - Polls for a guest player to join if the game is waiting for an opponent.
+ * - Polls for a guest player to join if the game is waiting for an opponent, and lets the host withdraw it.
  * - Displays appropriate loading or waiting messages based on the game state.
  * - Renders the main `App` component with the relevant props once the game is ready.
  *
  * @returns {JSX.Element} The rendered chessboard page content, including loading and waiting states.
  */
 function ChessboardPageContent() {
-  const { t } = usePieceContext();
+  const { t, user, allUsers, refreshSocial } = usePieceContext();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const mode = searchParams.get("mode") || "defaultMode";
   const gameId = searchParams.get("gameId") || "";
@@ -82,21 +85,33 @@ function ChessboardPageContent() {
     }
   }, [mode, gameId, refreshGame]);
 
+  const isWaiting = mode === "online" && Boolean(gameId) && !game?.guest_id;
   useEffect(() => {
-    let interval: NodeJS.Timeout | undefined;
-    if (mode === "online" && gameId && (!game || !game.guest_id)) {
-      interval = setInterval(async () => {
-        const { data } = await supabase.from("games").select("*").eq("id", gameId).single();
-        if (data && data.guest_id) {
-          setGame(data as GameSummary);
-          clearInterval(interval);
-        }
-      }, 2000);
+    if (!isWaiting) return;
+    const interval = setInterval(refreshGame, 2000);
+    return () => clearInterval(interval);
+  }, [isWaiting, refreshGame]);
+
+  // Il profilo di chi è appena entrato può mancare dall'elenco caricato all'inizio.
+  const opponentId = game && user ? (game.host_id === user.id ? game.guest_id : game.host_id) : null;
+  const isUnknownOpponent = Boolean(opponentId) && allUsers.length > 1 && !allUsers.some(({ id }) => id === opponentId);
+  const lookedUpOpponent = useRef<number | null>(null);
+  useEffect(() => {
+    if (!isUnknownOpponent || !opponentId || lookedUpOpponent.current === opponentId) return;
+    lookedUpOpponent.current = opponentId;
+    void refreshSocial();
+  }, [isUnknownOpponent, opponentId, refreshSocial]);
+
+  const cancelGame = async () => {
+    try {
+      await cancelWaitingGame(gameId);
+      router.push("/online");
+    } catch (error) {
+      console.error("Unable to cancel the game:", error);
+      toast.error(t.cancelGameError);
+      await refreshGame();
     }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [mode, gameId, game]);
+  };
 
   if (mode === "online" && loadError) {
     return (
@@ -110,13 +125,19 @@ function ChessboardPageContent() {
   }
 
   if (mode === "online" && game && !game.guest_id) {
+    const invitedName = game.invited_id
+      ? allUsers.find(({ id }) => id === game.invited_id)?.username ?? t.hiddenPlayer
+      : null;
+    const isDeclined = Boolean(game.invite_declined);
     return (
       <div className="flex min-h-screen items-center justify-center bv-page p-6">
         <div className="w-full max-w-md bv-glass rounded-2xl p-8 text-center">
-          <div className="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-4 border-[var(--bv-line)] border-t-[var(--bv-primary)]" />
-          <h2 className="text-2xl font-bold">{t.waitingOpponent}</h2>
-          <p className="mt-2 text-[var(--bv-muted)]">{t.waitingOpponentNote}</p>
-          {game.is_private && game.join_code && (
+          {!isDeclined && <div className="mx-auto mb-5 h-10 w-10 animate-spin rounded-full border-4 border-[var(--bv-line)] border-t-[var(--bv-primary)]" />}
+          <h2 aria-live="polite" className="text-2xl font-bold">
+            {invitedName ? formatText(isDeclined ? t.inviteDeclined : t.waitingFriend, { name: invitedName }) : t.waitingOpponent}
+          </h2>
+          {!isDeclined && <p className="mt-2 text-[var(--bv-muted)]">{t.waitingOpponentNote}</p>}
+          {!invitedName && game.is_private && game.join_code && (
             <div className="mt-6 rounded-xl border border-[var(--bv-line)] p-4 text-left">
               <span className="text-sm font-semibold text-[var(--bv-muted)]">{t.inviteCode}</span>
               <div className="mt-2 flex items-center gap-3">
@@ -131,6 +152,12 @@ function ChessboardPageContent() {
               </div>
             </div>
           )}
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Link href="/online" className="bv-button-ghost">{t.onlineMode}</Link>
+            {game.host_id === user?.id && (
+              <button type="button" onClick={cancelGame} className="bv-button-ghost">{t.cancelGame}</button>
+            )}
+          </div>
         </div>
       </div>
     );

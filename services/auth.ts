@@ -44,9 +44,7 @@ export const registerUser = async (formData: { name: string; email: string; pass
  * @param formData.bio - The user's biography or profile description.
  * @param formData.location - The user's location.
  * @param formData.birthdate - The user's birthdate in string format.
- * @param formData.notifications_email - Whether to enable email notifications.
  * @param formData.notifications_app - Whether to enable in-app notifications.
- * @param formData.newsletter - Whether the user is subscribed to the newsletter.
  * @param formData.game_invites - Whether to allow game invites.
  * @param formData.friend_requests - Whether to allow friend requests.
  * @param formData.profile_visibility - The visibility setting for the user's profile.
@@ -68,9 +66,7 @@ export const settingsUser = async (formData: {
   bio: string;
   location: string;
   birthdate: string;
-  notifications_email: boolean;
   notifications_app: boolean;
-  newsletter: boolean;
   game_invites: boolean;
   friend_requests: boolean;
   profile_visibility: string;

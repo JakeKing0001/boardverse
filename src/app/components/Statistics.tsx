@@ -150,7 +150,11 @@ export default function Statistics() {
                 <dt>{t.rating}</dt>
                 <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">{stats.rating}</dd>
                 <dt>{t.statsRanking}</dt>
-                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">{stats.ranking}/{stats.totalPlayers}</dd>
+                <dd className="text-xl font-bold tabular-nums text-[var(--bv-text)]">
+                  <Link href="/leaderboard" className="underline decoration-1 underline-offset-4">
+                    {stats.ranking ? `${stats.ranking}/${stats.totalPlayers}` : t.leaderboard}
+                  </Link>
+                </dd>
               </dl>
             )}
           </header>

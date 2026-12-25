@@ -398,8 +398,8 @@ test('le statistiche proteggono i dati quando non si è autenticati', async ({ p
     await page.getByRole('button', { name: 'Apri menu principale' }).click();
   }
   await expect(page.getByRole('link', { name: 'Modalità di gioco' })).toHaveAttribute('href', '/gameMode');
-  await expect(page.getByText('Classifica')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Apri chat amici' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Classifica' })).toHaveAttribute('href', '/leaderboard');
+  await expect(page.getByRole('button', { name: /Chat amici|Notifiche/ })).toHaveCount(0);
 });
 
 test('la pagina Chi siamo è localizzata e non contiene collegamenti interrotti', async ({ page }) => {

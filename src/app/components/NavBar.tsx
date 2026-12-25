@@ -21,16 +21,18 @@ import {
   Moon,
   Settings,
   Sun,
+  Trophy,
   UserRound,
   UsersRound,
   X,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
-import { updateLastSeen } from '../../../services/lastSeen';
 import FriendsChatModal from './FriendsChatModal';
+import NotificationBell, { CountBadge } from './NotificationBell';
+import { useNotifications } from './Notifications';
 import { saveGuestPreference, usePieceContext } from './PieceContext';
 
 const LANGUAGES = [
@@ -45,12 +47,16 @@ const menuItemClass = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 tex
 
 export default function NavBar({ current = 0 }: { current?: number }) {
   const { t, darkMode, setDarkMode, language, setLanguage, isLoggedIn, setIsLoggedIn, user } = usePieceContext();
-  const [showChatModal, setShowChatModal] = useState(false);
+  const { isChatOpen, setIsChatOpen, unreadCount } = useNotifications();
+
+  // Cambiando pagina la chat si chiude.
+  useEffect(() => () => setIsChatOpen(false), [setIsChatOpen]);
 
   const navigation = useMemo(() => [
     { name: t.home, href: '/', current: current === 0, icon: Home },
     { name: t.gameTypes, href: '/gameMode', current: current === 1, icon: Gamepad2 },
     { name: t.statistics, href: '/statistics', current: current === 2, icon: BarChart3 },
+    { name: t.leaderboard, href: '/leaderboard', current: current === 5, icon: Trophy },
     { name: t.friends, href: '/friends', current: current === 3, icon: UsersRound },
     { name: t.about, href: '/about', current: current === 4, icon: Info },
   ], [current, t]);
@@ -66,14 +72,8 @@ export default function NavBar({ current = 0 }: { current?: number }) {
   };
 
   const logout = async () => {
-    try {
-      if (user) await updateLastSeen({ userID: user.id });
-    } catch (error) {
-      console.error('Failed to update last seen:', error);
-    }
     await supabase.auth.signOut();
     setIsLoggedIn(false);
-    setShowChatModal(false);
   };
 
   return (
@@ -117,40 +117,43 @@ export default function NavBar({ current = 0 }: { current?: number }) {
                 key={item.name}
                 href={item.href}
                 aria-current={item.current ? 'page' : undefined}
-                className={`flex h-16 items-center gap-2 border-b-2 px-3 text-[0.95rem] font-semibold transition-colors lg:px-4 ${
+                className={`flex h-16 items-center gap-2 border-b-2 px-3 text-[0.95rem] font-semibold transition-colors xl:px-4 ${
                   item.current
                     ? 'border-[var(--bv-primary)] text-[var(--bv-primary)]'
                     : 'border-transparent text-[var(--bv-muted)] hover:text-[var(--bv-text)]'
                 }`}
               >
-                <Icon aria-hidden="true" className="h-5 w-5 shrink-0 md:hidden" />
-                <span className="sr-only md:not-sr-only">{item.name}</span>
+                <Icon aria-hidden="true" className="h-5 w-5 shrink-0 lg:hidden" />
+                <span className="sr-only lg:not-sr-only">{item.name}</span>
               </Link>
             );
           })}
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {isLoggedIn && user && <NotificationBell />}
+
           {isLoggedIn && user && (
             <button
               type="button"
-              onClick={() => setShowChatModal((previous) => !previous)}
-              aria-expanded={showChatModal}
-              aria-label={showChatModal ? 'Chiudi chat amici' : 'Apri chat amici'}
+              onClick={() => setIsChatOpen(!isChatOpen)}
+              aria-expanded={isChatOpen}
+              aria-label={unreadCount > 0 ? `${t.friendsChat}: ${unreadCount}` : t.friendsChat}
               className={`relative grid h-11 w-11 place-items-center rounded-xl border transition ${
-                showChatModal
+                isChatOpen
                   ? 'border-[var(--bv-primary)] text-[var(--bv-primary)]'
                   : 'border-[var(--bv-line)] text-[var(--bv-muted)] hover:text-[var(--bv-text)]'
               }`}
             >
               <MessageCircle aria-hidden="true" className="h-5 w-5" />
+              <CountBadge count={unreadCount} />
             </button>
           )}
 
           {isLoggedIn && user && (
             <FriendsChatModal
-              show={showChatModal}
-              onClose={() => setShowChatModal(false)}
+              show={isChatOpen}
+              onClose={() => setIsChatOpen(false)}
               darkMode={darkMode}
               t={t}
             />

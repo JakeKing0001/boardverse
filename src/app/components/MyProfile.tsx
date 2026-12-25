@@ -36,9 +36,14 @@ export default function ProfilePage() {
   const enabled = (value?: boolean) => (value ? t.enabled : t.disabled);
   const details = [
     { label: t.location, value: user.location || t.notSpecified },
+    {
+      label: t.birthdate,
+      value: user.birthdate
+        ? new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(user.birthdate))
+        : t.notSpecified,
+    },
     { label: t.language, value: LANGUAGE_NAMES[language] ?? language },
     { label: t.theme, value: darkMode ? t.dark : t.light },
-    { label: t.emailNotifications, value: enabled(user.notifications_email) },
     { label: t.appNotifications, value: enabled(user.notifications_app) },
   ];
 
@@ -65,6 +70,7 @@ export default function ProfilePage() {
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/settingsProfile" className="bv-button-primary">{t.profileSettings}</Link>
+            <Link href={`/player/${user.id}`} className="bv-button-ghost">{t.seeOwnPage}</Link>
             <Link href="/statistics" className="bv-button-ghost">{t.statistics}</Link>
             <Link href="/friends" className="bv-button-ghost">{t.friends}</Link>
           </div>

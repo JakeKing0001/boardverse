@@ -21,6 +21,9 @@ export interface GameSummary {
   result: GameResult;
   is_private: boolean;
   join_code?: string;
+  /** Amico invitato: solo lui può entrare. */
+  invited_id?: number | null;
+  invite_declined?: boolean;
   time: number;
   created_at: string;
   completed_at?: string | null;
@@ -82,9 +85,7 @@ export interface UserProfile {
   theme?: string | null;
   last_seen?: string | null;
   rating?: number;
-  notifications_email?: boolean;
   notifications_app?: boolean;
-  newsletter?: boolean;
   game_invites?: boolean;
   friend_requests?: boolean;
   profile_visibility?: string;
@@ -93,7 +94,7 @@ export interface UserProfile {
   allow_friend_requests?: boolean;
   color_blind_mode?: boolean;
   text_size?: string;
-  status?: string;
+  online?: boolean;
 }
 
 export interface Friendship {
@@ -103,10 +104,11 @@ export interface Friendship {
 }
 
 export interface FriendProfile extends Friendship {
+  /** Id del profilo dell'amico, chiunque dei due abbia chiesto l'amicizia. */
+  profileId: number;
   username?: string;
-  email?: string;
   avatar?: string;
-  status?: string;
+  online: boolean;
   lastSeen?: string;
 }
 
@@ -119,7 +121,6 @@ export interface FriendRequest {
 
 export interface FriendRequestDisplay extends FriendRequest {
   username?: string;
-  email?: string;
   avatar?: string;
   requestDate: string;
 }

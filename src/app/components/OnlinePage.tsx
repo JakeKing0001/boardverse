@@ -8,7 +8,9 @@ import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createGame, getOpenGames, joinGame } from "../../../services/games";
-import { formatDuration } from "../../lib/formatText";
+import { formatDuration, formatText } from "../../lib/formatText";
+import { useNotifications } from "./Notifications";
+import { chessboardUrl } from "./OnlineGamePanel";
 import type { GameCursor, GameSummary } from "../../types/domain";
 import { History, Plus, Search, X } from "lucide-react";
 
@@ -53,6 +55,7 @@ import { History, Plus, Search, X } from "lucide-react";
  */
 const OnlinePage = () => {
   const { isLoggedIn, user, allUsers, language, t, darkMode } = usePieceContext();
+  const { inbox, refreshInbox } = useNotifications();
   const [showModal, setShowModal] = useState(false);
   const [modalType, setModalType] = useState('search'); // 'search', 'id' o 'create'
   const [modalTab, setModalTab] = useState('search'); // 'search' or 'id'
@@ -70,6 +73,10 @@ const OnlinePage = () => {
   const [seconds, setSeconds] = useState('0');
 
   const router = useRouter();
+
+  useEffect(() => {
+    void refreshInbox();
+  }, [refreshInbox]);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -132,6 +139,11 @@ const OnlinePage = () => {
         });
       }
     )
+    .on(
+      "postgres_changes",
+      { event: "DELETE", schema: "public", table: "games" },
+      (payload) => setOpenGames((prev) => prev.filter((game) => game.id !== payload.old.id))
+    )
     .subscribe();
 
   return () => {
@@ -164,13 +176,11 @@ const OnlinePage = () => {
 
   const handleJoinGame = async (g: GameSummary) => {
     if (!user) return toast.error(t.mustBeLogged);
-    if (g.status === "waiting" && g.host_id !== user.id) {
-      try {
-        const joinedGame = await joinGame({ gameId: g.id });
-        router.push(`/chessboard?mode=online&gameId=${joinedGame.id}&time=${joinedGame.time}`);
-      } catch {
-        toast.error(t.gameJoinError);
-      }
+    try {
+      const joinedGame = await joinGame({ gameId: g.id });
+      router.push(chessboardUrl(joinedGame));
+    } catch {
+      toast.error(t.gameJoinError);
     }
   };
 
@@ -253,6 +263,23 @@ const OnlinePage = () => {
       .join(' · ');
   };
 
+  // Le proprie partite stanno nell'elenco a parte: non ci si può entrare come avversario.
+  const joinableGames = openGames.filter((game) => game.host_id !== user?.id);
+  const ownGames = [
+    ...inbox.games.map((game) => ({
+      ...game,
+      title: formatText(t.gameAgainst, { name: game.name }),
+      note: game.myTurn ? t.yourTurn : formatText(t.turnOf, { name: game.name }),
+    })),
+    ...inbox.waiting.map((game) => ({
+      ...game,
+      title: game.name,
+      note: game.invitedName
+        ? formatText(game.declined ? t.inviteDeclined : t.waitingFriend, { name: game.invitedName })
+        : t.waitingOpponent,
+    })),
+  ];
+
   const validateNumber = (value: string, max: number) => {
     let num = value.replace(/\D/g, '');
     num = num === '' ? '' : Math.min(parseInt(num), max).toString();
@@ -301,6 +328,25 @@ const OnlinePage = () => {
             </Link>
           </div>
 
+          {ownGames.length > 0 && (
+            <section aria-labelledby="own-games" className="bv-glass mb-6 w-full max-w-4xl rounded-3xl p-5 sm:p-8">
+              <h2 id="own-games" className="mb-4 text-2xl font-semibold">{t.yourGames}</h2>
+              <ul className="divide-y divide-[var(--bv-line)]">
+                {ownGames.map((game) => (
+                  <li key={game.gameId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <strong className="block break-words text-lg">{game.title}</strong>
+                      <span className="text-sm text-[var(--bv-muted)]">{game.note} · {formatDuration(game.time)}</span>
+                    </div>
+                    <Link href={chessboardUrl({ id: game.gameId, time: game.time })} className="bv-button-primary text-sm">
+                      {t.openGame}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {/* Partite pubbliche in attesa di un avversario */}
           <div className={`bv-glass w-full max-w-4xl rounded-3xl border p-5 shadow-2xl sm:p-8 ${darkMode ? 'border-slate-700' : 'border-white/50'}`}>
             <h2 className="text-2xl font-semibold mb-6">
@@ -309,7 +355,7 @@ const OnlinePage = () => {
 
             <div className="overflow-y-auto max-h-[400px] pr-2 custom-scrollbar">
               <div className="space-y-4">
-                {openGames.map((game) => (
+                {joinableGames.map((game) => (
                   <div
                     key={game.id}
                     className={`bv-glass-soft flex flex-col justify-between gap-3 rounded-2xl p-4 transition-all duration-300 sm:flex-row sm:items-center ${darkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-white/60 hover:bg-white/80'}`}
@@ -329,14 +375,13 @@ const OnlinePage = () => {
                     <button
                       type="button"
                       onClick={() => handleJoinGame(game)}
-                      disabled={game.host_id === user?.id}
                       className={`px-4 py-2 rounded-full text-white text-sm font-medium ${darkMode ? 'bg-blue-600 hover:bg-blue-500' : 'bg-green-600 hover:bg-green-500'} transition-colors disabled:opacity-50`}
                     >
                       {t.joinGame || "Partecipa"}
                     </button>
                   </div>
                 ))}
-                {!isLoadingGames && openGames.length === 0 && (
+                {!isLoadingGames && joinableGames.length === 0 && (
                   <p className="rounded-xl border border-dashed border-current/20 p-8 text-center opacity-75">
                     {t.noGamesAvailable || "Nessuna partita pubblica disponibile al momento."}
                   </p>
@@ -403,7 +448,7 @@ const OnlinePage = () => {
                   <div className="space-y-4">
                     <p>{t.searchGameDescription || "Cerca una partita disponibile tra quelle attualmente in attesa di giocatori."}</p>
                     <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                      {openGames.slice(0, 8).map((game) => (
+                      {joinableGames.slice(0, 8).map((game) => (
                         <button
                           type="button"
                           key={game.id}
@@ -421,7 +466,7 @@ const OnlinePage = () => {
                           </span>
                         </button>
                       ))}
-                      {!isLoadingGames && openGames.length === 0 && (
+                      {!isLoadingGames && joinableGames.length === 0 && (
                         <p className={`rounded-2xl border border-dashed p-5 text-center text-sm ${darkMode ? 'border-slate-700' : 'border-green-200'}`}>
                           {t.noGamesAvailable || "Nessuna partita pubblica disponibile al momento."}
                         </p>

@@ -7,6 +7,7 @@ import {
   setMessages,
 } from "../../../services/messages";
 import { Search, ChevronLeft, Send, X } from "lucide-react";
+import { useNotifications } from "./Notifications";
 import { usePieceContext } from "./PieceContext";
 import { supabase } from "../../../lib/supabase";
 import clsx from 'clsx';
@@ -111,13 +112,28 @@ export default function FriendsChatModal({
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [messageCursor, setMessageCursor] = useState<MessageCursor | null>(null);
   const { user, friends, allUsers } = usePieceContext();
+  const { inbox, refreshInbox } = useNotifications();
   const [users, setUsers] = useState<User[]>([]);
   const dialogTitleId = useId();
 
   const activeChatRef = React.useRef<User | null>(null);
   useEffect(() => {
-    activeChatRef.current = activeChat;
-  }, [activeChat]);
+    activeChatRef.current = show ? activeChat : null;
+  }, [activeChat, show]);
+
+  // I messaggi della conversazione aperta sono letti, anche quelli appena arrivati.
+  const openFriendId = show ? activeChat?.id : undefined;
+  useEffect(() => {
+    if (!openFriendId || document.visibilityState !== 'visible') return;
+    if (!inbox.unread.some(({ friendId }) => friendId === openFriendId)) return;
+
+    markMessagesRead(openFriendId)
+      .then(() => {
+        setUsers((previous) => previous.map((chat) => chat.id === openFriendId ? { ...chat, unread: 0 } : chat));
+        return refreshInbox();
+      })
+      .catch(() => setLoadError('I messaggi sono aperti, ma lo stato di lettura non è stato aggiornato.'));
+  }, [inbox.unread, openFriendId, refreshInbox]);
 
   const mergeStoredMessage = useCallback((row: StoredMessageRow) => {
     if (!user) return;
@@ -349,18 +365,6 @@ export default function FriendsChatModal({
     const chatUser = users.find((candidate) => candidate.id === userId);
     setActiveChat(chatUser || null);
     setMessageCursor(null);
-    // Mark messages as read
-    if (chatUser && chatUser.unread > 0) {
-      setUsers(prevUsers =>
-        prevUsers.map(u =>
-          u.id === userId ? { ...u, unread: 0 } : u
-        )
-      );
-      void markMessagesRead(userId).catch(() => {
-        setLoadError('I messaggi sono aperti, ma lo stato di lettura non è stato aggiornato.');
-      });
-    }
-
     void refreshChatMessages(userId);
   };
 

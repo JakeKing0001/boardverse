@@ -2,6 +2,7 @@
 
 import React, {
     createContext,
+    useCallback,
     useState,
     useContext,
     ReactNode,
@@ -64,6 +65,8 @@ interface PieceContextValue {
     setFriends_: Dispatch<SetStateAction<FriendProfile[]>>;
     allUsers: UserProfile[];
     setAllUsers: Dispatch<SetStateAction<UserProfile[]>>;
+    /** Rilegge elenco dei giocatori, amici e richieste. */
+    refreshSocial: () => Promise<void>;
 }
 
 const PieceContext = createContext<PieceContextValue | null>(null);
@@ -252,31 +255,13 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
                 debugLog('Found user:', foundUser);
 
                 try {
-                    const friendsService = await import('../../../services/friends');
-                    const [directory, friendRequests, friendships] = await Promise.all([
-                        loginService.getUserDirectory(),
-                        friendsService.getRequests(),
-                        friendsService.getFriends(),
-                    ]);
-
+                    const social = await loadSocial(currentUser, translations);
                     if (!active) return;
 
-                    const users = [
-                        ...directory.filter((candidate) => candidate.id !== currentUser.id),
-                        {
-                            ...currentUser,
-                            rating: directory.find((candidate) => candidate.id === currentUser.id)?.rating,
-                        },
-                    ];
-                    setAllUsers(users);
-                    setRequests_(formatFriendRequests(
-                        friendRequests,
-                        currentUser,
-                        users,
-                        translations,
-                    ));
-                    setFriends_(formatFriendsList(friendships, currentUser.id, users));
-                    debugLog('All users:', users);
+                    setAllUsers(social.users);
+                    setRequests_(social.requests);
+                    setFriends_(social.friends);
+                    debugLog('All users:', social.users);
                 } catch (error) {
                     if (active) {
                         setRequests_([]);
@@ -306,28 +291,17 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
         };
     }, [authReady, isLoggedIn]);
 
-    // Update last seen periodically and on unload
-    useEffect(() => {
+    const refreshSocial = useCallback(async () => {
         if (!user) return;
-
-        const update = async () => {
-            try {
-                const { updateLastSeen } = await import('../../../services/lastSeen');
-                await updateLastSeen({ userID: user.id });
-            } catch (err) {
-                console.error('Failed to update last seen:', err);
-            }
-        };
-
-        const handleUnload = () => { void update(); };
-        window.addEventListener('beforeunload', handleUnload);
-        const interval = setInterval(update, 60000);
-
-        return () => {
-            window.removeEventListener('beforeunload', handleUnload);
-            clearInterval(interval);
-        };
-    }, [user]);
+        try {
+            const social = await loadSocial(user, t);
+            setAllUsers(social.users);
+            setRequests_(social.requests);
+            setFriends_(social.friends);
+        } catch (error) {
+            console.error('Failed to refresh social data:', error);
+        }
+    }, [t, user]);
 
     const contextValue = useMemo<PieceContextValue>(() => ({
             activePiece,
@@ -367,6 +341,7 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
             setFriends_,
             allUsers,
             setAllUsers,
+            refreshSocial,
         }), [
             activePiece,
             allUsers,
@@ -380,6 +355,7 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
             isWhite,
             language,
             mode,
+            refreshSocial,
             requests,
             selectedPiece,
             subMovesDrag,
@@ -395,6 +371,27 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
         </PieceContext.Provider>
     );
 };
+
+async function loadSocial(user: UserProfile, translations: Translation) {
+    const [{ getUserDirectory }, { getFriends, getRequests }] = await Promise.all([
+        import('../../../services/login'),
+        import('../../../services/friends'),
+    ]);
+    const [directory, friendRequests, friendships] = await Promise.all([
+        getUserDirectory(),
+        getRequests(),
+        getFriends(),
+    ]);
+    const users = [
+        ...directory.filter((candidate) => candidate.id !== user.id),
+        { ...user, rating: directory.find((candidate) => candidate.id === user.id)?.rating },
+    ];
+    return {
+        users,
+        requests: formatFriendRequests(friendRequests, user, users, translations),
+        friends: formatFriendsList(friendships, user.id, users),
+    };
+}
 
 function formatFriendRequests(
     friendRequests: FriendRequest[],
@@ -424,7 +421,6 @@ function formatFriendRequests(
                 receiver_id: request.receiver_id,
                 sent_at: request.sent_at,
                 username: sender.username ?? undefined,
-                email: sender.email ?? undefined,
                 avatar: sender.avatar ?? undefined,
                 requestDate,
             };
@@ -448,10 +444,10 @@ function formatFriendsList(
                 id: friend.id,
                 user_id: friend.user_id,
                 friend_id: friend.friend_id,
+                profileId: friendUser.id,
                 username: friendUser.username ?? undefined,
-                email: friendUser.email ?? undefined,
                 avatar: friendUser.avatar ?? undefined,
-                status: friendUser.status,
+                online: friendUser.online ?? false,
                 lastSeen: friendUser.last_seen ?? undefined,
             };
         })
