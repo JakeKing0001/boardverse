@@ -14,7 +14,11 @@ async function answerAuth(page: Page, endpoint: string, answer: (route: Route) =
   });
 }
 
-const open = (page: Page, path: string) => page.goto(path, { waitUntil: 'networkidle' });
+async function open(page: Page, path: string) {
+  await page.goto(path, { waitUntil: 'networkidle' });
+  // Mentre React completa la pagina ne esiste per un attimo una seconda copia nascosta.
+  await expect(page.locator('[hidden][id^="S:"]')).toHaveCount(0);
+}
 
 test('il pulsante per mostrare la password ha un nome nella lingua scelta', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('boardverse-guest-language', 'de'));
@@ -139,4 +143,106 @@ test('sulla scacchiera 2D si gioca con la tastiera', async ({ page }) => {
   await page.keyboard.press('Space');
   await expect(page.locator('#e4')).toHaveAccessibleName('e4, pedone (Bianco)');
   await expect(page.locator('#e2')).toHaveAccessibleName('e2');
+});
+
+test('l’account si elimina solo dopo aver scritto la password giusta', async ({ page }) => {
+  let isBroken = true;
+  const deletedWith: (string | undefined)[] = [];
+  await openOnlineGame(page, { path: '/settingsProfile' });
+  await answerAuth(page, 'token', (route) => (
+    route.request().postDataJSON().password === 'Giusta1!'
+      ? {
+        status: 200,
+        body: {
+          access_token: 'appena.entrata.x', refresh_token: 'finto', token_type: 'bearer', expires_in: 3_600,
+          user: { id: 'auth-anna', aud: 'authenticated', email: 'anna@example.test' },
+        },
+      }
+      : { status: 400, body: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } }
+  ));
+  await answerAuth(page, 'logout', () => ({ status: 200, body: {} }));
+  await page.route('**/rest/v1/rpc/delete_my_account', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    deletedWith.push(route.request().headers().authorization);
+    return isBroken
+      ? route.fulfill({ status: 500, headers: CORS, json: { message: 'guasto' } })
+      : route.fulfill({ status: 200, headers: CORS, json: null });
+  });
+
+  const section = page.getByRole('region', { name: 'Elimina account' });
+  await expect(section.getByRole('textbox')).toHaveCount(0);
+  await section.getByRole('button', { name: 'Elimina account' }).click();
+  const password = section.getByLabel('Scrivi la password per confermare');
+  await expect(password).toBeFocused();
+  const confirm = section.getByRole('button', { name: 'Elimina per sempre' });
+
+  await confirm.click();
+  await expect(section.getByRole('alert')).toBeVisible();
+  await password.fill('Sbagliata1!');
+  await confirm.click();
+  await expect(section.getByRole('alert')).toHaveText('La password attuale non è corretta.');
+  expect(deletedWith).toEqual([]);
+
+  await password.fill('Giusta1!');
+  await confirm.click();
+  await expect(section.getByRole('alert')).toHaveText('Non è stato possibile eliminare l’account. Riprova tra poco.');
+  isBroken = false;
+  await confirm.click();
+  await expect(page.getByText('Account eliminato.')).toBeVisible();
+  await expect(page).toHaveURL('/');
+  // La richiesta usa l'accesso appena fatto, non quello già aperto.
+  expect(deletedWith).toEqual(['Bearer appena.entrata.x', 'Bearer appena.entrata.x']);
+});
+
+test('chi ha eliminato l’account resta nelle partite finite senza nome e senza rivincita', async ({ page }) => {
+  await openOnlineGame(page, {
+    moves: ['e2e4', 'e7e5'],
+    opponent: { username: '', allow_friend_requests: false },
+    game: { status: 'complete', result: 'black', winner_id: 2, end_reason: 'checkmate', completed_at: new Date().toISOString() },
+  });
+  const actions = page.getByRole('region', { name: 'Azioni della partita' });
+  await expect(actions.getByRole('status')).toContainText('Giocatore eliminato');
+  await expect(actions.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Rivincita' })).toHaveCount(0);
+});
+
+test('chi ha eliminato l’account non si trova cercando un amico', async ({ page }) => {
+  await openOnlineGame(page, { path: '/friends', opponent: { username: '' } });
+  await page.getByRole('button', { name: 'Aggiungi amici' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trova amici' });
+  await dialog.getByLabel('Cerca per nome utente').fill('giocatore');
+  await dialog.getByRole('button', { name: 'Cerca' }).click();
+  await expect(dialog.getByText('Nessun utente trovato')).toBeVisible();
+});
+
+test('chi si iscrive tiene la lingua scelta prima', async ({ page }) => {
+  let sent: Record<string, string> | undefined;
+  await page.addInitScript(() => localStorage.setItem('boardverse-guest-language', 'de'));
+  await answerAuth(page, 'signup', (route) => {
+    sent = route.request().postDataJSON().data;
+    return { status: 422, body: { code: 422, error_code: 'user_already_exists', msg: 'User already registered' } };
+  });
+  await open(page, '/register');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tritt BoardVerse bei');
+  await page.locator('#name').fill('Anna Prova');
+  await page.locator('#username').fill('anna');
+  await page.locator('#email').fill('anna@example.test');
+  await page.locator('#password').fill('Prova1!x');
+  await page.locator('#confirmPassword').fill('Prova1!x');
+  await page.locator('form button[type=submit]').click();
+  await expect.poll(() => sent).toEqual({ full_name: 'Anna Prova', username: 'anna', language: 'de' });
+});
+
+test('la pagina privacy si raggiunge dalla registrazione e segue la lingua scelta', async ({ page }) => {
+  await open(page, '/register');
+  await page.getByRole('link', { name: 'Come usiamo i tuoi dati' }).click();
+  await expect(page).toHaveURL('/privacy');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Come usiamo i tuoi dati');
+  await expect(page.getByRole('main')).toContainText('scheda «Dati personali», e scegli «Elimina account»');
+
+  await page.evaluate(() => localStorage.setItem('boardverse-guest-language', 'de'));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wie deine Daten verwendet werden');
+  await expect(page.getByRole('main')).toContainText('25. Dezember 2026');
+  await expect(page.getByRole('main')).not.toContainText(/[{}]/);
 });

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import Avatar from './Avatar';
 import ChangePassword from './ChangePassword';
+import DeleteAccount from './DeleteAccount';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
 import { settingsUser } from '../../../services/auth';
@@ -561,6 +563,7 @@ export default function ProfileSettings() {
                 {activeTab === 'privacy' && (
                   <div className="space-y-6">
                     <h3 className={`text-lg font-medium ${darkMode ? 'text-white' : 'text-green-800'} mb-4`}>{t.privacySettings}</h3>
+                    <Link href="/privacy" className="inline-block font-semibold text-[var(--bv-primary)] underline underline-offset-4">{t.privacyRead}</Link>
 
                     <div className="space-y-4">
                       <div>
@@ -766,7 +769,12 @@ export default function ProfileSettings() {
               </form>
             </div>
           </div>
-          {activeTab === 'personal' && user?.email && <ChangePassword email={user.email} />}
+          {activeTab === 'personal' && user?.email && (
+            <>
+              <ChangePassword email={user.email} />
+              <DeleteAccount email={user.email} />
+            </>
+          )}
         </div>
       </main>
     </div>

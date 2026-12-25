@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 interface GameResultModalProps {
   title: string;
   description: ReactNode;
-  primaryLabel: string;
-  onPrimary: () => void | Promise<void>;
+  primaryLabel?: string;
+  onPrimary?: () => void | Promise<void>;
   secondaryLabel?: string;
   onSecondary?: () => void | Promise<void>;
   celebration?: boolean;
@@ -86,14 +86,16 @@ export default function GameResultModal({
                 {secondaryLabel}
               </button>
             )}
-            <button
-              type="button"
-              onClick={onPrimary}
-              className="bv-button-primary flex-1"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              {primaryLabel}
-            </button>
+            {primaryLabel && onPrimary && (
+              <button
+                type="button"
+                onClick={onPrimary}
+                className="bv-button-primary flex-1"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                {primaryLabel}
+              </button>
+            )}
           </div>
         </div>
       </section>

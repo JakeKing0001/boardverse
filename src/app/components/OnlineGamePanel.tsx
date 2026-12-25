@@ -10,6 +10,8 @@ interface OnlineGamePanelProps {
   game: GameSummary;
   userId: number;
   opponentName: string;
+  /** Falso se l'avversario ha eliminato l'account. */
+  canRematch: boolean;
   moveCount: number;
   /** Testo dell'esito; null finché la partita è in corso. */
   outcomeText: string | null;
@@ -25,6 +27,7 @@ export default function OnlineGamePanel({
   game,
   userId,
   opponentName,
+  canRematch,
   moveCount,
   outcomeText,
   onGameChange,
@@ -80,7 +83,7 @@ export default function OnlineGamePanel({
     } else if (game.rematch_offer_by) {
       message = `${outcomeText} ${formatText(t.rematchReceived, { name: opponentName })}`;
       actions = renderButton(t.acceptRematch, () => run('request_rematch'), { primary: true, icon: rematchIcon });
-    } else {
+    } else if (canRematch) {
       // La rivincita si può chiedere solo quando il risultato è registrato.
       actions = renderButton(t.rematch, () => run('request_rematch'), {
         disabled: game.status !== 'complete',
@@ -118,8 +121,8 @@ export default function OnlineGamePanel({
 
   return (
     <section aria-label={t.gameActions} className={`bv-glass w-full rounded-xl p-3 ${outcomeText ? 'is-finished' : ''}`}>
-      <p role="status" className={message ? 'mb-3 text-base font-semibold' : 'sr-only'}>{message}</p>
-      <div className="flex flex-wrap gap-2">{actions}</div>
+      <p role="status" className={message ? `text-base font-semibold ${actions ? 'mb-3' : ''}` : 'sr-only'}>{message}</p>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </section>
   );
 }

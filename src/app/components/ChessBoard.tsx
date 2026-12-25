@@ -864,6 +864,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     const whiteName = mode === 'online' ? nameOf(hostUser, t.white) : t.white;
     const blackName = mode === 'online' ? nameOf(guestUser, t.black) : t.black;
 
+    // Chi ha eliminato l'account non può accettare una rivincita.
+    const canRematch = !(role === 'host' ? guestUser : hostUser)?.isDeleted;
+
     let outcomeText: string | null = null;
     if (onlineOutcome) outcomeText = describeOutcome(t, onlineOutcome, whiteName, blackName);
     const ratingChange = role === 'host' ? gameData?.host_rating_change : gameData?.guest_rating_change;
@@ -892,6 +895,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
             game={gameData}
             userId={user.id}
             opponentName={role === 'host' ? blackName : whiteName}
+            canRematch={canRematch}
             moveCount={movesList.length}
             outcomeText={outcomeText}
             onGameChange={async () => onGameChange?.()}
@@ -1030,7 +1034,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                         <GameResultModal
                             title={onlineOutcome.result === 'draw' ? t.drawTitle : hasWon ? t.youWon : t.youLost}
                             description={outcomeText}
-                            primaryLabel={t.rematch}
+                            primaryLabel={canRematch ? t.rematch : undefined}
                             onPrimary={requestRematch}
                             secondaryLabel={t.close}
                             onSecondary={() => setResultDismissed(true)}

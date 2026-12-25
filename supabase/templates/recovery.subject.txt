@@ -1,0 +1,1 @@
+{{ $l := .Data.language }}{{ if eq $l "en" }}New password for{{ else if eq $l "es" }}Nueva contraseña para{{ else if eq $l "fr" }}Nouveau mot de passe pour{{ else if eq $l "de" }}Neues Passwort für{{ else }}Nuova password per{{ end }} BoardVerse

@@ -214,6 +214,16 @@ body.boardverse-3d-active {
   border-color: var(--bv-text);
 }
 
+.bv-button-danger,
+.bv-button-danger:hover:not(:disabled) {
+  border-color: var(--bv-danger);
+  color: var(--bv-danger);
+}
+
+.bv-button-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bv-danger) 10%, var(--bv-surface));
+}
+
 :where(.bv-button-primary, .bv-button-secondary, .bv-button-ghost):disabled {
   cursor: not-allowed;
   opacity: 0.5;

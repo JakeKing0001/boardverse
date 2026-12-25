@@ -51,7 +51,7 @@ export default function FriendsPage() {
   };
 
   const searchResults = searchedName === null ? null : allUsers.filter((candidate) => (
-    candidate.id !== user?.id && candidate.username?.toLowerCase().includes(searchedName)
+    candidate.id !== user?.id && !candidate.isDeleted && candidate.username?.toLowerCase().includes(searchedName)
   ));
 
   const addFriend = async (candidate: UserProfile) => {

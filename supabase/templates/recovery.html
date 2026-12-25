@@ -1,0 +1,42 @@
+{{ $lang := "it" }}
+{{ $title := "Scegli una nuova password" }}
+{{ $body := "È stato chiesto di cambiare la password del tuo account. Premi il pulsante per sceglierne una nuova: il link funziona una volta sola e scade dopo un'ora." }}
+{{ $action := "Nuova password" }}
+{{ $note := "Se non l'hai chiesto tu, ignora questa email: la password resta quella di prima." }}
+{{ if eq .Data.language "en" }}
+{{ $lang = "en" }}
+{{ $title = "Choose a new password" }}
+{{ $body = "Someone asked to change the password of your account. Press the button to choose a new one: the link works once and expires in an hour." }}
+{{ $action = "New password" }}
+{{ $note = "If it wasn't you, ignore this email: your password stays the same." }}
+{{ else if eq .Data.language "es" }}
+{{ $lang = "es" }}
+{{ $title = "Elige una nueva contraseña" }}
+{{ $body = "Se ha pedido cambiar la contraseña de tu cuenta. Pulsa el botón para elegir una nueva: el enlace funciona una sola vez y caduca en una hora." }}
+{{ $action = "Nueva contraseña" }}
+{{ $note = "Si no lo has pedido tú, ignora este correo: tu contraseña sigue siendo la misma." }}
+{{ else if eq .Data.language "fr" }}
+{{ $lang = "fr" }}
+{{ $title = "Choisis un nouveau mot de passe" }}
+{{ $body = "Quelqu'un a demandé à changer le mot de passe de ton compte. Appuie sur le bouton pour en choisir un nouveau : le lien fonctionne une seule fois et expire au bout d'une heure." }}
+{{ $action = "Nouveau mot de passe" }}
+{{ $note = "Si ce n'est pas toi, ignore cet e-mail : ton mot de passe reste le même." }}
+{{ else if eq .Data.language "de" }}
+{{ $lang = "de" }}
+{{ $title = "Wähle ein neues Passwort" }}
+{{ $body = "Für dein Konto wurde ein neues Passwort angefordert. Drücke auf den Button, um es zu wählen: Der Link funktioniert nur einmal und läuft nach einer Stunde ab." }}
+{{ $action = "Neues Passwort" }}
+{{ $note = "Wenn du das nicht warst, ignoriere diese E-Mail: Dein Passwort bleibt unverändert." }}
+{{ end }}
+<!doctype html>
+<html lang="{{ $lang }}">
+<body style="margin:0;padding:24px;background:#eef1ec;color:#14241d;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">
+<div style="max-width:480px;margin:0 auto;padding:24px;background:#ffffff;border-radius:12px">
+<p style="margin:0 0 16px;font-weight:bold;color:#0b5d44">BoardVerse</p>
+<h1 style="margin:0 0 8px;font-size:22px;line-height:1.3">{{ $title }}</h1>
+<p style="margin:0 0 24px">{{ $body }}</p>
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 20px;background:#0b5d44;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">{{ $action }}</a>
+<p style="margin:24px 0 0">{{ $note }}</p>
+</div>
+</body>
+</html>

@@ -47,7 +47,7 @@ const RegisterPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const { t, darkMode } = usePieceContext();
+  const { t, language, darkMode } = usePieceContext();
 
   interface Errors {
     [key: string]: string | undefined;
@@ -114,7 +114,7 @@ const RegisterPage = () => {
     setIsLoading(true);
 
     try {
-      const { session } = await registerUser(formData);
+      const { session } = await registerUser(formData, language);
       if (!session) {
         router.push("/login?confirmation=pending");
         return;
@@ -232,6 +232,9 @@ const RegisterPage = () => {
                 <Link href="/login" className={`font-medium ${darkMode ? 'text-green-400 hover:text-green-300' : 'text-green-600 hover:text-green-700'}`}>
                   {t.login}
                 </Link>
+              </p>
+              <p className="mt-3 text-sm">
+                <Link href="/privacy" className="font-medium text-[var(--bv-primary)] underline underline-offset-4">{t.privacyRead}</Link>
               </p>
             </div>
           </div>

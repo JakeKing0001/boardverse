@@ -51,6 +51,12 @@ export default function AboutPage() {
             </a>
           </p>
 
+          <p className="mt-4 text-base leading-7">
+            <Link href="/privacy" className="font-semibold text-[var(--bv-primary)] underline underline-offset-4">
+              {t.privacyRead}
+            </Link>
+          </p>
+
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <Link href="/gameMode" className="bv-button-primary px-6">
               {t.play}

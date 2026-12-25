@@ -44,6 +44,7 @@ captures, castling, check and the last move receive distinct visual feedback.
 - **Friends, invites and presence:** friend requests, game invites with a chosen time, unread messages and turns to play reach the bell and the chat icon. One `check_in` call per minute records the visit and returns all of it; realtime events trigger it sooner.
 - **Leaderboard and player pages:** one Elo ranking for each kind of game, over public profiles or among friends. Profile visibility, online status, game history and friend requests follow each player's privacy settings, applied in the database.
 - **Email alerts:** a scheduled database job emails players who are away from the site about invites, friend requests, started games and their turns in daily games. It stays off until a mail service is configured.
+- **Account deletion:** players delete their account from the settings after typing the password again. Personal data goes at once; finished games stay with the opponent under a nameless profile. The privacy page says what is stored and where.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
 - **Chess engine in the browser:** Stockfish 19 (WebAssembly, 1.8 MB) runs in a Web Worker for the AI opponent and the analysis, with no engine server. Only the worker is allowed to run WebAssembly by the content security policy.
@@ -93,9 +94,9 @@ npm ci
 npm run dev
 ```
 
-Fill `.env.local` with the values documented in `.env.example`. Only the
-publishable Supabase key belongs in browser code; `SUPABASE_SECRET_KEY` is
-server-only and must never be committed or prefixed with `NEXT_PUBLIC_`.
+Fill `.env.local` with the values documented in `.env.example`. The
+site only needs the publishable Supabase key; never add a secret key with the
+`NEXT_PUBLIC_` prefix.
 
 The migrations evolve the project's existing schema. Review them against a
 development database before applying them elsewhere; they are not presented as
@@ -116,6 +117,12 @@ Brevo blocks API calls from IP addresses it has not seen before once a key has
 been in use for a while, and the address of a Supabase project can change: see
 "Authorized IPs" in the Brevo security settings if emails stop. The links in the
 emails point to the address in `private.email_alert_message`.
+
+The password reset email is sent by Supabase Auth in the language chosen in the
+settings, which the database copies to the metadata of the account. Subject and
+text are in `supabase/templates`: paste them in the dashboard, under
+Authentication, Emails, Reset password. The subject can be at most 255
+characters long.
 
 ## Quality checks
 

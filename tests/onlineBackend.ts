@@ -35,8 +35,8 @@ export const uciToRow = (uci: string, index: number, startedAt: number): Row => 
  */
 export async function openOnlineGame(
   page: Page,
-  { moves = [], playAs = 'white', game = {}, secondsAgo = 20, onMove, path, inbox = {}, rpc = {}, tables = {} }:
-  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; secondsAgo?: number; onMove?: Row; path?: string; inbox?: Row; rpc?: Record<string, (body: Row) => unknown>; tables?: Record<string, Row[]> } = {},
+  { moves = [], playAs = 'white', game = {}, opponent = {}, secondsAgo = 20, onMove, path, inbox = {}, rpc = {}, tables = {} }:
+  { moves?: string[]; playAs?: 'white' | 'black'; game?: Row; opponent?: Row; secondsAgo?: number; onMove?: Row; path?: string; inbox?: Row; rpc?: Record<string, (body: Row) => unknown>; tables?: Record<string, Row[]> } = {},
 ): Promise<Backend> {
   const startedAt = Date.now() - secondsAgo * 1_000;
   const backend: Backend = {
@@ -108,7 +108,7 @@ export async function openOnlineGame(
     const action = path.match(/\/rpc\/(\w+)$/)?.[1];
     if (action === 'get_user_directory') return reply(route, [
       { ...ME, ratings: { quick: 1100, standard: 1200, daily: 1300 } },
-      { ...OPPONENT, ratings: { quick: 1050, standard: 1216, daily: 1200 } },
+      { ...OPPONENT, ratings: { quick: 1050, standard: 1216, daily: 1200 }, ...opponent },
     ]);
     if (action === 'check_in') return reply(route, { friends: [], requests: [], invites: [], waiting: [], games: [], unread: [], ...backend.inbox });
     if (action === 'email_alerts_available' && !(action in rpc)) return reply(route, false);

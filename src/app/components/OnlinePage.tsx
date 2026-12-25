@@ -286,9 +286,9 @@ const OnlinePage = () => {
     ...inbox.waiting.map((game) => ({
       ...game,
       title: game.name,
-      note: game.invitedName
-        ? formatText(game.declined ? t.inviteDeclined : t.waitingFriend, { name: game.invitedName })
-        : t.waitingOpponent,
+      note: game.invitedName === null
+        ? t.waitingOpponent
+        : formatText(game.declined ? t.inviteDeclined : t.waitingFriend, { name: game.invitedName || t.deletedPlayer }),
     })),
   ];
 

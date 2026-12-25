@@ -383,7 +383,12 @@ async function loadSocial(user: UserProfile, translations: Translation) {
         getFriends(),
     ]);
     const users = [
-        ...directory.filter((candidate) => candidate.id !== user.id),
+        ...directory
+            .filter((candidate) => candidate.id !== user.id)
+            // Il database lascia vuoto solo il nome di chi ha eliminato l'account.
+            .map((candidate) => (candidate.username === ''
+                ? { ...candidate, username: translations.deletedPlayer, isDeleted: true }
+                : candidate)),
         { ...user, ratings: directory.find((candidate) => candidate.id === user.id)?.ratings },
     ];
     return {

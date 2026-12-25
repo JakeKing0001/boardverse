@@ -8,12 +8,16 @@ import { createPasswordChecker, supabase } from '../lib/supabase';
  *   - email:    User’s email address
  *   - password: User’s chosen password
  *   - username: User’s chosen username
+ * @param language - Language in use on the site: the account starts with it.
  *
  * @throws {AuthError} With the Supabase `code`, for example `user_already_exists`.
  *
  * @returns {Promise<any>} The parsed JSON response from the server.
  */
-export const registerUser = async (formData: { name: string; email: string; password: string, username: string }) => {
+export const registerUser = async (
+  formData: { name: string; email: string; password: string, username: string },
+  language: string,
+) => {
   const { data, error } = await supabase.auth.signUp({
     email: formData.email.trim().toLowerCase(),
     password: formData.password,
@@ -22,6 +26,7 @@ export const registerUser = async (formData: { name: string; email: string; pass
       data: {
         full_name: formData.name.trim(),
         username: formData.username.trim(),
+        language,
       },
     },
   });
@@ -117,10 +122,19 @@ export const requestPasswordReset = async (email: string) => {
   }
 };
 
+/** Signs in on a throwaway client, so the open session is left alone. */
+const checkPassword = async (email: string, password: string) => {
+  const client = createPasswordChecker();
+  const { error } = await client.auth.signInWithPassword({ email, password });
+  if (!error) return { client, problem: null };
+
+  if (error.status === 400) return { client: null, problem: 'wrong_password' as const };
+  console.error('Password check error:', error.message);
+  return { client: null, problem: 'failed' as const };
+};
+
 /**
  * Changes the password of the signed-in user after checking the current one.
- *
- * The check runs on a throwaway client, so the open session is left alone.
  * Every other device is then signed out.
  */
 export const changePassword = async (
@@ -128,13 +142,8 @@ export const changePassword = async (
   currentPassword: string,
   newPassword: string,
 ): Promise<'changed' | 'wrong_password' | 'same_password' | 'failed'> => {
-  const checker = createPasswordChecker();
-  const { error: checkError } = await checker.auth.signInWithPassword({ email, password: currentPassword });
-  if (checkError) {
-    if (checkError.status === 400) return 'wrong_password';
-    console.error('Password check error:', checkError.message);
-    return 'failed';
-  }
+  const { problem } = await checkPassword(email, currentPassword);
+  if (problem) return problem;
 
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (!error) {
@@ -145,4 +154,29 @@ export const changePassword = async (
   if (error.code === 'same_password') return 'same_password';
   console.error('Password update error:', error.message);
   return 'failed';
+};
+
+/**
+ * Deletes the account of the signed-in user for good.
+ *
+ * The database only accepts a session that has just typed the password, so the
+ * request goes through the client that checked it.
+ */
+export const deleteAccount = async (
+  email: string,
+  password: string,
+): Promise<'deleted' | 'wrong_password' | 'failed'> => {
+  const { client, problem } = await checkPassword(email, password);
+  if (problem) return problem;
+
+  const { error } = await client.rpc('delete_my_account');
+  if (error) {
+    console.error('Account deletion error:', error.message);
+    await client.auth.signOut({ scope: 'local' });
+    return 'failed';
+  }
+
+  // Le sessioni sono sparite con l'account: resta solo da dimenticarla qui.
+  await supabase.auth.signOut({ scope: 'local' });
+  return 'deleted';
 };

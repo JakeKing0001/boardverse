@@ -98,6 +98,8 @@ export interface UserProfile {
   color_blind_mode?: boolean;
   text_size?: string;
   online?: boolean;
+  /** Profilo senza nome che prende il posto di chi ha eliminato l'account. */
+  isDeleted?: boolean;
 }
 
 export interface Friendship {
