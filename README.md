@@ -45,6 +45,7 @@ captures, castling, check and the last move receive distinct visual feedback.
 - **Leaderboard and player pages:** one Elo ranking for each kind of game, over public profiles or among friends. Profile visibility, online status, game history and friend requests follow each player's privacy settings, applied in the database.
 - **Email alerts:** a scheduled database job emails players who are away from the site about invites, friend requests, started games and their turns in daily games. It stays off until a mail service is configured.
 - **Account deletion:** players delete their account from the settings after typing the password again. Personal data goes at once; finished games stay with the opponent under a nameless profile. The privacy page says what is stored and where.
+- **Moderation:** players report or block each other from profiles and chats. An admin page lists reports and members, suspends accounts, removes offensive photos and texts, edits the puzzle catalogue and shows the site's numbers. The database checks the role in every admin function, asks for a password typed in the last five minutes before a suspension and logs each action. Admins read a private message only when the person who received it reports it.
 - **Server-verified authentication:** Supabase sessions are validated before privileged operations.
 - **Database security:** Row Level Security, explicit grants and authenticated RPCs protect sensitive game flows.
 - **Chess engine in the browser:** Stockfish 19 (WebAssembly, 1.8 MB) runs in a Web Worker for the AI opponent and the analysis, with no engine server. Only the worker is allowed to run WebAssembly by the content security policy.
@@ -123,6 +124,15 @@ settings, which the database copies to the metadata of the account. Subject and
 text are in `supabase/templates`: paste them in the dashboard, under
 Authentication, Emails, Reset password. The subject can be at most 255
 characters long.
+
+### Admin role
+
+No page grants the role. Set it once from the SQL editor of the project; the
+Admin item then appears in the profile menu of that account:
+
+```sql
+update public.users set is_admin = true where username = 'your-username';
+```
 
 ## Quality checks
 

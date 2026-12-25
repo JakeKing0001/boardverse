@@ -6,10 +6,12 @@ import {
   markMessagesRead,
   setMessages,
 } from "../../../services/messages";
-import { Search, ChevronLeft, Send, X } from "lucide-react";
+import { Ban, Search, ChevronLeft, Send, X } from "lucide-react";
 import Avatar from "./Avatar";
+import BlockDialog from "./BlockDialog";
 import { useNotifications } from "./Notifications";
 import { usePieceContext } from "./PieceContext";
+import ReportDialog from "./ReportDialog";
 import { supabase } from "../../../lib/supabase";
 import clsx from 'clsx';
 import type {
@@ -19,7 +21,14 @@ import type {
 } from "../../types/domain";
 import { onReturn } from '../../lib/onReturn';
 
-type Message = { id: number | string; text: string; time: string; sender: "me" | "them" };
+type Message = {
+  id: number | string;
+  text: string;
+  time: string;
+  sender: "me" | "them";
+  /** Riga del database, assente nei vecchi messaggi salvati a gruppi: quelli non si segnalano. */
+  rowId?: number;
+};
 type StoredMessageRow = Omit<ChatMessage, 'text' | 'sent_at' | 'unread'> & {
   text: unknown;
   sent_at?: string;
@@ -80,6 +89,7 @@ const mapStoredMessages = (row: StoredMessageRow, currentUserId: number, languag
     text,
     time: formatSentAt(row.sent_at, language),
     sender: row.sender_id === currentUserId ? 'me' : 'them',
+    rowId: row.id,
   }];
 };
 
@@ -126,6 +136,8 @@ export default function FriendsChatModal({
   const { user, friends, allUsers, language } = usePieceContext();
   const { inbox, refreshInbox } = useNotifications();
   const [users, setUsers] = useState<User[]>([]);
+  const [reported, setReported] = useState<{ id: number; text: string } | null>(null);
+  const [isBlocking, setIsBlocking] = useState(false);
   const dialogTitleId = useId();
 
   const activeChatRef = React.useRef<User | null>(null);
@@ -303,7 +315,8 @@ export default function FriendsChatModal({
   }, [user, friends, allUsers, show, language, t.chatLoadError]);
 
   useEffect(() => {
-    if (!show) return;
+    // Con una finestra aperta sopra la chat, Esc chiude solo quella.
+    if (!show || reported || isBlocking) return;
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -311,7 +324,7 @@ export default function FriendsChatModal({
 
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [onClose, show]);
+  }, [isBlocking, onClose, reported, show]);
 
   const refreshChatMessages = async (userId: number, shownMessages: Message[]) => {
     if (!user) return;
@@ -520,6 +533,15 @@ export default function FriendsChatModal({
             <button
               type="button"
               className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-rose-500/10 hover:text-rose-500"
+              onClick={() => setIsBlocking(true)}
+              aria-label={`${t.block} ${activeChat.name}`}
+              title={t.block}
+            >
+              <Ban size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="grid h-9 w-9 place-items-center rounded-full transition hover:bg-rose-500/10 hover:text-rose-500"
               onClick={onClose}
               aria-label={t.close || 'Chiudi'}
             >
@@ -577,6 +599,15 @@ export default function FriendsChatModal({
                   )}
                 >
                   {message.time}
+                  {message.sender === 'them' && message.rowId !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => setReported({ id: message.rowId!, text: message.text })}
+                      className="ml-2 py-1 underline underline-offset-2 hover:text-[var(--bv-text)]"
+                    >
+                      {t.report}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -607,6 +638,12 @@ export default function FriendsChatModal({
         </>
       )}
       </div>
+      {activeChat && reported && (
+        <ReportDialog player={activeChat} message={reported} onClose={() => setReported(null)} />
+      )}
+      {activeChat && isBlocking && (
+        <BlockDialog player={activeChat} onClose={() => setIsBlocking(false)} onBlocked={handleBackToList} />
+      )}
     </>,
     document.body,
   );

@@ -6,6 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: ["/", "/about", "/challenge", "/gameMode", "/online", "/privacy", "/register"],
       disallow: [
+        "/admin",
         "/api/",
         "/chessboard",
         "/chooseTime",

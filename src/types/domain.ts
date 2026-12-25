@@ -97,6 +97,12 @@ export interface UserProfile {
   allow_friend_requests?: boolean;
   color_blind_mode?: boolean;
   text_size?: string;
+  is_admin?: boolean;
+  /** Presente finché l'account è sospeso. */
+  suspended_at?: string | null;
+  suspension_reason?: string | null;
+  /** Parti del profilo tolte da un amministratore e non ancora lette dal giocatore. */
+  removed_by_admin?: string[];
   online?: boolean;
   /** Profilo senza nome che prende il posto di chi ha eliminato l'account. */
   isDeleted?: boolean;

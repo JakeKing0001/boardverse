@@ -5,6 +5,21 @@ export const REMATCH_ID = '22222222-2222-4222-8222-222222222222';
 export const ME = { id: 1, username: 'anna', language: 'it', theme: 'light' };
 export const OPPONENT = { id: 2, username: 'bruno' };
 
+/** Un amico, l'amicizia che ci lega e il suo profilo, come li manda il database. */
+export const FRIEND = { id: OPPONENT.id, name: OPPONENT.username, online: true, lastSeen: null };
+export const FRIENDSHIPS = { friendships: [{ id: 5, user_id: ME.id, friend_id: OPPONENT.id }] };
+export const PLAYER = {
+  id: 2, username: 'bruno', fullName: null, avatar: null, bio: 'Gioco la Siciliana', location: 'Torino',
+  createdAt: '2025-03-01T10:00:00Z', online: false, lastSeen: '2026-12-20T18:30:00Z',
+  ratings: [
+    { category: 'quick', rating: 1200, games: 0, position: null, total: 4 },
+    { category: 'standard', rating: 1216, games: 3, position: 1, total: 2 },
+    { category: 'daily', rating: 1184, games: 1, position: 3, total: 3 },
+  ],
+  wins: 1, losses: 0, draws: 2, relation: 'none',
+  games: [{ id: GAME_ID, opponentId: null, opponentName: null, playedWhite: true, result: 'win', ratingChange: 16, time: 600, playedAt: '2026-12-20T18:30:00Z' }],
+};
+
 export type Row = Record<string, unknown>;
 export interface Backend {
   game: Row;

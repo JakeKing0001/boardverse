@@ -31,7 +31,8 @@ export const GET = async (req: Request) => {
 
     return NextResponse.json(data, {
       headers: {
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+        // Una sfida aggiunta o nascosta dall'amministratore si vede entro un minuto.
+        'Cache-Control': 'public, s-maxage=60',
       },
     });
   } catch (err) {

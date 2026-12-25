@@ -13,12 +13,15 @@ import {
 } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
+import { countOpenReports } from '../../../services/admin';
 import { answerFriendRequest } from '../../../services/friends';
 import { answerGameInvite } from '../../../services/games';
 import { checkIn, type Inbox } from '../../../services/inbox';
 import { formatDuration, formatText } from '../../lib/formatText';
 import { chessboardUrl } from './OnlineGamePanel';
 import { usePieceContext } from './PieceContext';
+import RemovedNotice from './RemovedNotice';
+import SuspendedPage from './SuspendedPage';
 import { onReturn } from '../../lib/onReturn';
 
 /** Chi non si fa sentire per due minuti risulta assente: un minuto lascia margine. */
@@ -33,6 +36,8 @@ interface NotificationsValue {
   /** Numeri da mostrare sulle icone, secondo le preferenze di notifica. */
   noticeCount: number;
   unreadCount: number;
+  /** Segnalazioni ancora da leggere: sempre zero per chi non amministra il sito. */
+  openReports: number;
   isChatOpen: boolean;
   setIsChatOpen: (open: boolean) => void;
   refreshInbox: () => Promise<void>;
@@ -55,7 +60,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [inbox, setInbox] = useState<Inbox>(EMPTY_INBOX);
   const previousInbox = useRef<Inbox>(EMPTY_INBOX);
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const userId = user?.id;
+  const [openReports, setOpenReports] = useState(0);
+  const userId = user?.suspended_at ? undefined : user?.id;
+  const isAdmin = Boolean(user?.is_admin);
   const wantsApp = user?.notifications_app ?? true;
   const wantsInvites = wantsApp && (user?.game_invites ?? true);
   const wantsRequests = wantsApp && (user?.friend_requests ?? true);
@@ -63,11 +70,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const refreshInbox = useCallback(async () => {
     if (!userId) return;
     try {
-      setInbox(await checkIn());
+      const [news, reports] = await Promise.all([checkIn(), isAdmin ? countOpenReports() : 0]);
+      setInbox(news);
+      setOpenReports(reports);
     } catch (error) {
       console.error('Unable to check in:', error);
+      // Sospeso mentre il sito era aperto: ricaricando compare la pagina che lo spiega.
+      if ((error as { message?: string }).message === 'Account suspended') window.location.reload();
     }
-  }, [userId]);
+  }, [isAdmin, userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -105,6 +116,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       stopWatching();
       void supabase.removeChannel(channel);
       setInbox(EMPTY_INBOX);
+      setOpenReports(0);
       setIsChatOpen(false);
     };
   }, [refreshInbox, userId]);
@@ -222,16 +234,27 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     inbox,
     noticeCount: (wantsInvites ? inbox.invites.length : 0)
       + (wantsRequests ? inbox.requests.length : 0)
-      + (wantsApp ? inbox.games.filter(({ myTurn }) => myTurn).length : 0),
+      + (wantsApp ? inbox.games.filter(({ myTurn }) => myTurn).length : 0)
+      + openReports,
     unreadCount: wantsApp ? inbox.unread.reduce((total, { count }) => total + count, 0) : 0,
+    openReports,
     isChatOpen,
     setIsChatOpen,
     refreshInbox,
     answerInvite,
     answerRequest,
-  }), [answerInvite, answerRequest, inbox, isChatOpen, refreshInbox, wantsApp, wantsInvites, wantsRequests]);
+  }), [answerInvite, answerRequest, inbox, isChatOpen, openReports, refreshInbox, wantsApp, wantsInvites, wantsRequests]);
 
-  return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+  const removedParts = user?.removed_by_admin ?? [];
+  // La pagina sulla privacy resta leggibile anche con l'account sospeso.
+  const isLockedOut = Boolean(user?.suspended_at) && pathname !== '/privacy';
+
+  return (
+    <NotificationsContext.Provider value={value}>
+      {user && isLockedOut ? <SuspendedPage user={user} /> : children}
+      {user && !user.suspended_at && removedParts.length > 0 && <RemovedNotice user={user} parts={removedParts} />}
+    </NotificationsContext.Provider>
+  );
 }
 
 export const useNotifications = () => {

@@ -19,8 +19,8 @@ export function CountBadge({ count }: { count: number }) {
 /** Inviti, richieste di amicizia e partite in corso. */
 export default function NotificationBell() {
   const { t } = usePieceContext();
-  const { inbox, noticeCount, answerInvite, answerRequest } = useNotifications();
-  const isEmpty = inbox.invites.length + inbox.games.length + inbox.requests.length === 0;
+  const { inbox, noticeCount, openReports, answerInvite, answerRequest } = useNotifications();
+  const isEmpty = inbox.invites.length + inbox.games.length + inbox.requests.length + openReports === 0;
 
   const renderAnswers = (onAnswer: (accept: boolean) => void) => (
     <div className="mt-2 flex gap-2">
@@ -50,6 +50,13 @@ export default function NotificationBell() {
             <h2 className="text-lg font-bold">{t.notifications}</h2>
             {isEmpty && <p className="mt-2 text-[var(--bv-muted)]">{t.noNotifications}</p>}
             <ul className="divide-y divide-[var(--bv-line)]">
+              {openReports > 0 && (
+                <li>
+                  <Link href="/admin" onClick={() => close()} className="block py-3 font-semibold hover:text-[var(--bv-primary)]">
+                    {formatText(t.reportsToRead, { n: openReports })}
+                  </Link>
+                </li>
+              )}
               {inbox.invites.map((invite) => (
                 <li key={invite.gameId} className="py-3">
                   <p className="font-semibold">{formatText(t.inviteReceived, { name: invite.name })}</p>

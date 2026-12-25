@@ -1,23 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { GAME_ID, ME, OPPONENT, REMATCH_ID, openOnlineGame } from './onlineBackend';
+import { FRIEND, FRIENDSHIPS, GAME_ID, ME, OPPONENT, PLAYER, REMATCH_ID, openOnlineGame } from './onlineBackend';
 
-const FRIEND = { id: OPPONENT.id, name: OPPONENT.username, online: true, lastSeen: null };
-const FRIENDSHIPS = { friendships: [{ id: 5, user_id: ME.id, friend_id: OPPONENT.id }] };
 const RANKED = [
   { id: 2, username: 'bruno', rating: 1216, wins: 1, losses: 0, draws: 2, position: 1 },
   { id: 1, username: 'anna', rating: 1184, wins: 0, losses: 1, draws: 2, position: 2 },
 ];
-const PLAYER = {
-  id: 2, username: 'bruno', fullName: null, avatar: null, bio: 'Gioco la Siciliana', location: 'Torino',
-  createdAt: '2025-03-01T10:00:00Z', online: false, lastSeen: '2026-12-20T18:30:00Z',
-  ratings: [
-    { category: 'quick', rating: 1200, games: 0, position: null, total: 4 },
-    { category: 'standard', rating: 1216, games: 3, position: 1, total: 2 },
-    { category: 'daily', rating: 1184, games: 1, position: 3, total: 3 },
-  ],
-  wins: 1, losses: 0, draws: 2, relation: 'none',
-  games: [{ id: GAME_ID, opponentId: null, opponentName: null, playedWhite: true, result: 'win', ratingChange: 16, time: 600, playedAt: '2026-12-20T18:30:00Z' }],
-};
 
 test('un amico si invita dalla sua riga e la sala d’attesa mostra il rifiuto', async ({ page }) => {
   let invited: unknown;
@@ -179,7 +166,7 @@ test('il profilo di un giocatore mostra partite e richiesta di amicizia', async 
 });
 
 test('un profilo che non si può vedere lo dice', async ({ page }) => {
-  await openOnlineGame(page, { path: '/player/2', rpc: { get_player_profile: () => null } });
+  await openOnlineGame(page, { path: '/player/2', rpc: { get_player_profile: () => null, get_blocked_players: () => [] } });
   await expect(page.getByRole('heading', { name: 'Profilo non visibile' })).toBeVisible();
 });
 

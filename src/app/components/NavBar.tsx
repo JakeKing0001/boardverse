@@ -20,6 +20,7 @@ import {
   MessageCircle,
   Moon,
   Settings,
+  ShieldCheck,
   Sun,
   Trophy,
   UserRound,
@@ -202,6 +203,14 @@ export default function NavBar({ current = 0 }: { current?: number }) {
                       {t.settings}
                     </Link>
                   </MenuItem>
+                  {user?.is_admin && (
+                    <MenuItem>
+                      <Link href="/admin" className={menuItemClass}>
+                        <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+                        {t.admin}
+                      </Link>
+                    </MenuItem>
+                  )}
                   <MenuItem>
                     <button type="button" onClick={logout} className={`${menuItemClass} text-[var(--bv-danger)]`}>
                       <LogOut aria-hidden="true" className="h-4 w-4" />

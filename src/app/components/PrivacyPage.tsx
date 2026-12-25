@@ -2,13 +2,12 @@
 
 import type { ReactNode } from "react";
 import { formatText } from "../../lib/formatText";
+import ContactLink from "./ContactLink";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 
 /** Da cambiare insieme ai testi `privacy…` dei file delle lingue. */
 const UPDATED_ON = new Date(2026, 11, 25);
-/** Indirizzo pubblico per le richieste sui dati. */
-const CONTACT_EMAIL = "boardverse@proton.me";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -55,6 +54,13 @@ export default function PrivacyPage() {
             <p>{formatText(t.privacyWhoText, { tab: t.privacy })}</p>
           </Section>
 
+          <Section id="privacy-moderation" title={t.privacyModerationTitle}>
+            <p>{t.privacyModerationReports}</p>
+            <p>{t.privacyModerationBlocks}</p>
+            <p>{t.privacyModerationAdmin}</p>
+            <p>{t.privacyModerationDelete}</p>
+          </Section>
+
           <Section id="privacy-services" title={t.privacyServicesTitle}>
             <ul className="list-disc space-y-2 pl-5">
               {services.map(([name, text]) => (
@@ -74,10 +80,7 @@ export default function PrivacyPage() {
           <Section id="privacy-rights" title={t.privacyRightsTitle}>
             <p>{t.privacyRightsText}</p>
             <p>
-              {t.privacyContact}{" "}
-              <a href={`mailto:${CONTACT_EMAIL}`} className="break-words font-semibold text-[var(--bv-primary)] underline underline-offset-4">
-                {CONTACT_EMAIL}
-              </a>
+              {t.privacyContact} <ContactLink />
             </p>
           </Section>
         </div>

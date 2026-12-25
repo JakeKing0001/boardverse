@@ -123,7 +123,7 @@ export const requestPasswordReset = async (email: string) => {
 };
 
 /** Signs in on a throwaway client, so the open session is left alone. */
-const checkPassword = async (email: string, password: string) => {
+export const checkPassword = async (email: string, password: string) => {
   const client = createPasswordChecker();
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (!error) return { client, problem: null };

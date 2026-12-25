@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React, { useState, useEffect } from 'react';
 import Avatar from './Avatar';
+import BlockedPlayers from './BlockedPlayers';
 import ChangePassword from './ChangePassword';
 import DeleteAccount from './DeleteAccount';
 import NavBar from './NavBar';
@@ -769,6 +770,7 @@ export default function ProfileSettings() {
               </form>
             </div>
           </div>
+          {activeTab === 'privacy' && user && <BlockedPlayers />}
           {activeTab === 'personal' && user?.email && (
             <>
               <ChangePassword email={user.email} />

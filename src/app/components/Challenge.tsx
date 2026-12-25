@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatText } from '../../lib/formatText';
 import { challengeHref } from './challengeHref';
+import { DIFFICULTY_LABELS } from './challengeLabels';
 import DailyChallengeCard from './DailyChallengeCard';
 import NavBar from './NavBar';
 import { usePieceContext } from './PieceContext';
@@ -24,24 +25,20 @@ import { getChallengeComplete } from '../../../services/challengeComplete';
 
 type DifficultyFilter = 'all' | ChallengeDifficulty;
 
-const difficultyDetails: Record<ChallengeDifficulty, { label: string; badge: string; dot: string }> = {
+const difficultyDetails: Record<ChallengeDifficulty, { badge: string; dot: string }> = {
   beginner: {
-    label: 'difficultyBase',
     badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200',
     dot: 'bg-emerald-500',
   },
   intermediate: {
-    label: 'difficultyMid',
     badge: 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200',
     dot: 'bg-sky-500',
   },
   advanced: {
-    label: 'difficultyAdvanced',
     badge: 'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200',
     dot: 'bg-amber-500',
   },
   expert: {
-    label: 'difficultyExpert',
     badge: 'bg-rose-100 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200',
     dot: 'bg-rose-500',
   },
@@ -199,7 +196,7 @@ export default function Challenge() {
                       : 'border-[var(--bv-line-strong)] bg-[var(--bv-surface)] text-[var(--bv-muted)] hover:text-[var(--bv-text)]'
                   }`}
                 >
-                  {item === 'all' ? t.filterAll : t[difficultyDetails[item].label]}
+                  {item === 'all' ? t.filterAll : t[DIFFICULTY_LABELS[item]]}
                 </button>
               ))}
             </div>
@@ -271,7 +268,7 @@ function ChallengeCard({
       <div className="flex items-center justify-between gap-3">
         <span className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-semibold ${difficulty.badge}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${difficulty.dot}`} />
-          {t[difficulty.label]}
+          {t[DIFFICULTY_LABELS[challenge.difficulty] ?? DIFFICULTY_LABELS.beginner]}
         </span>
         <span className="mr-auto text-sm text-[var(--bv-muted)]">{theme}</span>
         {isCompleted && (
