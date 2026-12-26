@@ -13,6 +13,8 @@ const geist = localFont({
 });
 
 export const metadata: Metadata = {
+  // Senza, Vercel userebbe il primo dominio del progetto anche se non è ancora attivo.
+  metadataBase: new URL("https://board-verse-new.vercel.app"),
   title: {
     default: "BoardVerse",
     template: "%s | BoardVerse",

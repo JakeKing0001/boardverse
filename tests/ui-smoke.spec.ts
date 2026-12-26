@@ -219,7 +219,7 @@ test('ChooseTime conserva la modalità e avvia anche un tempo personalizzato', a
   await expect(page.locator('#e2 img')).toHaveAttribute('src', /wp\.svg$/);
 });
 
-test('in modalità IA Stockfish risponde dal browser, senza servizi esterni', async ({ page }) => {
+test('in modalità IA Stockfish risponde dal browser, senza servizi esterni', async ({ page, baseURL }) => {
   const pageErrors: string[] = [];
   const engineRequests: string[] = [];
   const externalHosts = new Set<string>();
@@ -229,7 +229,7 @@ test('in modalità IA Stockfish risponde dal browser, senza servizi esterni', as
   });
   page.on('request', (request) => {
     const { protocol, hostname } = new URL(request.url());
-    if (protocol.startsWith('http') && hostname !== '127.0.0.1' && !hostname.endsWith('.supabase.co')) {
+    if (protocol.startsWith('http') && hostname !== new URL(baseURL!).hostname && !hostname.endsWith('.supabase.co')) {
       externalHosts.add(hostname);
     }
   });
