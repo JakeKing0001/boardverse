@@ -3,21 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import NavBar from "./NavBar";
+import PageBand from "./PageBand";
 import { usePieceContext } from "./PieceContext";
+import SiteFooter from "./SiteFooter";
 
 export default function AboutPage() {
   const { t } = usePieceContext();
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={4} />
       </div>
 
       <main className="bv-page-with-nav">
-        <div className="bv-shell max-w-3xl py-10 sm:py-14">
-          <h1 className="bv-page-title">{t.aboutUs}</h1>
-          <div className="mt-6 space-y-4 text-lg leading-8">
+        <PageBand title={t.aboutUs} piece="K" />
+        <div className="bv-shell max-w-3xl py-10 sm:py-12">
+          <div className="space-y-4 text-lg leading-8">
             <p>{t.storyIntro}</p>
             <p>{t.storyBody}</p>
           </div>
@@ -67,6 +69,7 @@ export default function AboutPage() {
           </div>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

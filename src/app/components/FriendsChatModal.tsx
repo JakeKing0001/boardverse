@@ -258,7 +258,7 @@ export default function FriendsChatModal({
         return {
           id: otherUser.id,
           name: otherUser.username || otherUser.full_name || `Utente ${otherUser.id}`,
-          avatar: otherUser.avatar || '/default_avatar.png',
+          avatar: otherUser.avatar || '',
           lastMessage: '',
           time: '',
           lastSentAt: null,
@@ -490,7 +490,7 @@ export default function FriendsChatModal({
                 className="flex w-full items-center border-b border-black/5 p-3 text-left transition hover:bg-emerald-500/10 dark:border-white/10"
                 onClick={() => handleOpenChat(chatUser.id)}
               >
-                <Avatar src={chatUser.avatar} size={40} className="w-10 h-10 rounded-full mr-3" alt={chatUser.name} />
+                                  <Avatar src={chatUser.avatar} name={chatUser.name} size={40} className="w-10 h-10 rounded-lg mr-3" alt={chatUser.name} />
                 <div className="flex-1">
                   <div className="flex justify-between">
                     <h4 className="font-medium">{chatUser.name}</h4>
@@ -526,7 +526,7 @@ export default function FriendsChatModal({
             >
               <ChevronLeft size={20} />
             </button>
-            <Avatar src={activeChat.avatar} size={32} className="w-8 h-8 rounded-full mr-3" alt={activeChat.name} />
+                  <Avatar src={activeChat.avatar} name={activeChat.name} size={32} className="w-8 h-8 rounded-lg mr-3" alt={activeChat.name} />
             <div className="flex-1">
               <h2 id={dialogTitleId} className="font-medium">{activeChat.name}</h2>
             </div>

@@ -9,8 +9,10 @@ import { describeOutcome } from '../../lib/outcomeText';
 import type { GameCursor, GameSummary } from '../../types/domain';
 import Avatar from './Avatar';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { chessboardUrl } from './OnlineGamePanel';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 
 /** Partite online finite: ognuna si riapre sulla scacchiera, con mosse e analisi. */
 export default function MyGames() {
@@ -52,7 +54,7 @@ export default function MyGames() {
     return (
       <li key={game.id}>
         <Link href={chessboardUrl(game)} className="flex items-center gap-3 px-4 py-4 hover:bg-[var(--bv-surface-muted)] sm:px-5">
-          <Avatar src={opponent?.avatar} size={44} className="h-11 w-11 shrink-0 rounded-full object-cover" />
+          <Avatar src={opponent?.avatar} name={opponentName} size={44} className="h-11 w-11 shrink-0 rounded-lg object-cover" />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-baseline gap-x-2">
               <strong className="truncate text-lg">{opponentName}</strong>
@@ -88,31 +90,29 @@ export default function MyGames() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
-      <main className="bv-page-with-nav min-h-screen px-4 pb-12 sm:px-6">
-        <div className="mx-auto max-w-3xl py-10 sm:py-12">
-          <h1 className="bv-page-title">{t.myGames}</h1>
-          <p className="bv-lead mt-3">{user ? t.myGamesIntro : t.myGamesLogin}</p>
-
-          {!user && <Link href="/login" className="bv-button-primary mt-6">{t.signin}</Link>}
-
+      <main className="bv-page-with-nav min-h-screen pb-12">
+        <PageBand title={t.myGames} lead={user ? t.myGamesIntro : t.myGamesLogin} piece="B">
+          {!user && <Link href="/login" className="bv-button-primary mt-5">{t.signin}</Link>}
+        </PageBand>
+        <div className="bv-shell max-w-3xl py-8 sm:py-10">
           {user && games.length > 0 && (
-            <ul aria-label={t.myGames} className="bv-glass mt-8 divide-y divide-[var(--bv-line)] overflow-hidden rounded-xl">
+            <ul aria-label={t.myGames} className="bv-glass divide-y divide-[var(--bv-line)] overflow-hidden rounded-xl">
               {games.map(renderGame)}
             </ul>
           )}
           {user && status === 'ready' && games.length === 0 && (
-            <div className="bv-glass mt-8 rounded-xl p-6">
+            <div className="bv-glass rounded-xl p-6">
               <p className="text-lg font-semibold">{t.myGamesEmpty}</p>
               <Link href="/online" className="bv-button-primary mt-4">{t.onlineMode}</Link>
             </div>
           )}
-          {user && status === 'loading' && <p role="status" className="mt-8 text-[var(--bv-muted)]">{t.loading}</p>}
+          {user && status === 'loading' && <p role="status" className="text-[var(--bv-muted)]">{t.loading}</p>}
           {user && status === 'error' && (
-            <div className="mt-8">
+            <div className={games.length > 0 ? 'mt-8' : ''}>
               <p role="alert" className="font-semibold text-[var(--bv-danger)]">{t.gameSearchError}</p>
               <button type="button" onClick={() => loadGames(nextCursor)} className="bv-button-ghost mt-3">{t.retry}</button>
             </div>
@@ -122,6 +122,7 @@ export default function MyGames() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

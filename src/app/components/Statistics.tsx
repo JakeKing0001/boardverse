@@ -1,24 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import {
-  Activity,
-  BarChart3,
-  CircleEqual,
-  Clock3,
-  Flame,
-  Gamepad2,
-  RefreshCw,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Trophy,
-} from 'lucide-react';
 import { formatText } from '../../lib/formatText';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 import {
   emptyStatistics,
   getStatistics,
@@ -31,28 +20,17 @@ interface ProgressPoint {
   vittorie: number;
 }
 
-interface PerformancePoint {
-  name: string;
-  value: number;
-  color: string;
-}
-
 interface WeeklyPoint {
   day: string;
   partite: number;
 }
 
-const chartLoading = () => <div className="h-[280px] animate-pulse rounded-2xl bg-slate-500/10" />;
+const chartLoading = () => <div className="bv-skeleton-block h-[280px] rounded-xl" />;
 
 const ProgressChart = dynamic(
   () => import('./charts/StatisticsCharts').then((module) => module.ProgressChart),
   { ssr: false, loading: chartLoading },
 ) as ComponentType<{ data: ProgressPoint[]; darkMode: boolean; matchesLabel: string; winsLabel: string }>;
-
-const PerformancePieChart = dynamic(
-  () => import('./charts/StatisticsCharts').then((module) => module.PerformancePieChart),
-  { ssr: false, loading: chartLoading },
-) as ComponentType<{ data: PerformancePoint[]; darkMode: boolean; emptyLabel: string }>;
 
 const WeeklyActivityChart = dynamic(
   () => import('./charts/StatisticsCharts').then((module) => module.WeeklyActivityChart),
@@ -116,171 +94,125 @@ export default function Statistics() {
     [locale, stats.weekly],
   );
 
-  const performanceData = useMemo<PerformancePoint[]>(
-    () => [
-      { name: t.wins || 'Vittorie', value: stats.wins, color: darkMode ? '#74cfa6' : '#17704f' },
-      { name: t.losses || 'Sconfitte', value: stats.losses, color: darkMode ? '#fb7185' : '#e11d48' },
-      { name: t.draws || 'Pareggi', value: stats.draws, color: darkMode ? '#fbbf24' : '#d97706' },
-    ],
-    [darkMode, stats.draws, stats.losses, stats.wins, t.draws, t.losses, t.wins],
-  );
-
+  const number = new Intl.NumberFormat(locale);
+  // Gli stessi colori delle linee in `charts/StatisticsCharts.tsx`.
+  const matchesColor = darkMode ? '#d2966f' : '#a0694a';
+  const winsColor = darkMode ? '#74cfa6' : '#17704f';
+  const results = [
+    { name: t.wins, value: stats.wins, color: winsColor },
+    { name: t.draws, value: stats.draws, color: darkMode ? '#8b9b93' : '#9aa8a0' },
+    { name: t.losses, value: stats.losses, color: matchesColor },
+  ];
   const winRate = stats.matchesPlayed > 0
     ? Math.round((stats.wins / stats.matchesPlayed) * 100)
     : 0;
 
+  const details = [
+    { label: t.statsStreak, value: number.format(stats.currentWinStreak), note: formatText(t.statsStreakNote, { n: stats.bestWinStreak }) },
+    { label: t.statsDuration, value: formatDuration(stats.averageGameDurationSeconds), note: t.statsDurationNote },
+    { label: t.challenge, value: number.format(stats.challengesCompleted), note: t.statsSolvedNote },
+    { label: t.statsXp, value: number.format(stats.experiencePoints), note: formatText(t.statsChallengesNote, { n: stats.challengesCompleted }) },
+  ];
+
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={2} />
       </div>
 
       <main
-        className="bv-page-with-nav min-h-screen px-4 pb-10 text-[var(--bv-text)] sm:px-6"
+        className="bv-page-with-nav min-h-screen pb-10 text-[var(--bv-text)]"
       >
-        <div className="mx-auto max-w-6xl py-10 sm:py-12">
-          <header className="mb-8 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="bv-page-title">{t.statistics}</h1>
-              <p className="bv-lead mt-3">{t.statsIntro}</p>
-              {user && <Link href="/games" className="bv-button-ghost mt-4">{t.myGames}</Link>}
-            </div>
-            {user && !isLoading && !error && (
-              <table className="self-start text-base sm:self-auto">
-                <caption className="pb-1 text-left text-[var(--bv-muted)]">{t.rating}</caption>
-                <tbody>
-                  {stats.ratings.map(({ category, rating, position, total }) => (
-                    <tr key={category}>
-                      <th scope="row" className="py-1 pr-5 text-left font-normal text-[var(--bv-muted)]">{t[category]}</th>
-                      <td className="py-1 pr-5 text-right text-xl font-bold tabular-nums">{rating}</td>
-                      <td className="py-1 text-right tabular-nums">
-                        <Link
-                          href={`/leaderboard?category=${category}`}
-                          aria-label={position ? `${t.statsRanking}, ${t[category]}: ${position}/${total}` : `${t.leaderboard}, ${t[category]}`}
-                          className="underline decoration-1 underline-offset-4"
-                        >
-                          {position ? `${position}/${total}` : t.leaderboard}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </header>
-
+        <PageBand title={t.statistics} lead={t.statsIntro} piece="B" width="">
+          {user && <Link href="/games" className="bv-button-ghost mt-5">{t.myGames}</Link>}
+        </PageBand>
+        <div className="bv-shell py-8 sm:py-10">
           {!user ? (
-            <LoginState darkMode={darkMode} />
+            <LoginState />
           ) : isLoading ? (
-            <StatisticsSkeleton darkMode={darkMode} />
+            <StatisticsSkeleton />
           ) : error ? (
-            <ErrorState message={t[error]} darkMode={darkMode} />
+            <ErrorState message={t[error]} />
           ) : (
             <>
-              <section className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={t.statistics}>
-                <StatCard
-                  label={t.matchesPlayed || 'Partite giocate'}
-                  value={stats.matchesPlayed.toLocaleString(locale)}
-                  note={formatText(t.statsDrawsNote, { n: stats.draws })}
-                  icon={Gamepad2}
-                  accent="sky"
-                  darkMode={darkMode}
-                />
-                <StatCard
-                  label={t.wins || 'Vittorie'}
-                  value={stats.wins.toLocaleString(locale)}
-                  note={formatText(t.statsLossesNote, { n: stats.losses })}
-                  icon={Trophy}
-                  accent="emerald"
-                  darkMode={darkMode}
-                />
-                <StatCard
-                  label={t.statsWinRate}
-                  value={`${winRate}%`}
-                  note={t.statsWinRateNote}
-                  icon={TrendingUp}
-                  accent="amber"
-                  darkMode={darkMode}
-                />
-                <StatCard
-                  label={t.statsXp}
-                  value={stats.experiencePoints.toLocaleString(locale)}
-                  note={formatText(t.statsChallengesNote, { n: stats.challengesCompleted })}
-                  icon={Sparkles}
-                  accent="emerald"
-                  darkMode={darkMode}
-                />
+              <h2 className="mb-3 text-xl font-bold">{t.rating}</h2>
+              <dl className="bv-figures">
+                {stats.ratings.map(({ category, rating, position, total }) => (
+                  <div key={category}>
+                    <dt className="font-semibold text-[var(--bv-muted)]">{t[category]}</dt>
+                    <dd className="mt-1 text-2xl font-bold tabular-nums min-[400px]:text-3xl sm:text-4xl">{rating}</dd>
+                    <dd className="mt-1">
+                      <Link
+                        href={`/leaderboard?category=${category}`}
+                        aria-label={position ? `${t.statsRanking}, ${t[category]}: ${position}/${total}` : `${t.leaderboard}, ${t[category]}`}
+                        className="tabular-nums underline decoration-1 underline-offset-4"
+                      >
+                        {position ? `${position}/${total}` : t.leaderboard}
+                      </Link>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <section aria-labelledby="stats-results" className="bv-glass mt-6 rounded-xl p-5 sm:p-6">
+                <h2 id="stats-results" className="text-xl font-bold">{t.statsResults}</h2>
+                <p className="mt-1 text-[var(--bv-muted)]">
+                  {t.matchesPlayed}: {number.format(stats.matchesPlayed)}
+                </p>
+                {/* I numeri sono scritti sotto: per i lettori di schermo la barra è un doppione. */}
+                <div aria-hidden="true" className="result-bar mt-4">
+                  {results.map(({ name, value, color }) => value > 0 && (
+                    <span key={name} style={{ flexGrow: value, backgroundColor: color }} />
+                  ))}
+                </div>
+                <dl className="mt-4 grid gap-x-5 min-[360px]:grid-cols-2 gap-y-4 sm:grid-cols-4">
+                  {results.map(({ name, value, color }) => (
+                    <div key={name}>
+                      <dt className="flex items-center gap-2 text-[var(--bv-muted)]">
+                        <span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }} />
+                        {name}
+                      </dt>
+                      <dd className="text-2xl font-bold tabular-nums">{number.format(value)}</dd>
+                    </div>
+                  ))}
+                  <div>
+                    <dt className="text-[var(--bv-muted)]">{t.statsWinRate}</dt>
+                    <dd className="text-2xl font-bold tabular-nums">{winRate}%</dd>
+                  </div>
+                </dl>
               </section>
 
-              <section className="mb-7 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-                <ChartCard
-                  title={t.statsSixMonths}
-                  description={t.statsSixMonthsNote}
-                  icon={BarChart3}
-                  darkMode={darkMode}
-                >
+              <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+                <ChartCard title={t.statsSixMonths} description={t.statsSixMonthsNote}>
+                  <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1">
+                    {[{ name: t.matchesPlayed, color: matchesColor }, { name: t.wins, color: winsColor }].map(({ name, color }) => (
+                      <li key={name} className="flex items-center gap-2">
+                        <span aria-hidden="true" className="h-1 w-5 rounded-sm" style={{ backgroundColor: color }} />
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
                   <ProgressChart data={progressData} darkMode={darkMode} matchesLabel={t.matchesPlayed} winsLabel={t.wins} />
                 </ChartCard>
-
-                <ChartCard
-                  title={t.statsResults}
-                  description={t.statsResultsNote}
-                  icon={Target}
-                  darkMode={darkMode}
-                >
-                  <PerformancePieChart data={performanceData} darkMode={darkMode} emptyLabel={t.statsNoData} />
-                  <div className="mt-2 flex flex-wrap justify-center gap-4">
-                    {performanceData.map((item) => (
-                      <div key={item.name} className="flex items-center gap-2 text-sm">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                        <span>{item.name}</span>
-                        <strong>{item.value}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </ChartCard>
-              </section>
-
-              <section className="mb-7 grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-                <ChartCard
-                  title={t.statsSevenDays}
-                  description={t.statsSevenDaysNote}
-                  icon={Activity}
-                  darkMode={darkMode}
-                >
+                <ChartCard title={t.statsSevenDays} description={t.statsSevenDaysNote}>
                   <WeeklyActivityChart data={weeklyData} darkMode={darkMode} matchesLabel={t.matchesPlayed} />
                 </ChartCard>
+              </div>
 
-                <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
-                  <InsightCard
-                    icon={Flame}
-                    title={t.statsStreak}
-                    value={String(stats.currentWinStreak)}
-                    note={formatText(t.statsStreakNote, { n: stats.bestWinStreak })}
-                    darkMode={darkMode}
-                  />
-                  <InsightCard
-                    icon={Clock3}
-                    title={t.statsDuration}
-                    value={formatDuration(stats.averageGameDurationSeconds)}
-                    note={t.statsDurationNote}
-                    darkMode={darkMode}
-                  />
-                  <InsightCard
-                    icon={CircleEqual}
-                    title={t.challenge}
-                    value={stats.challengesCompleted.toLocaleString(locale)}
-                    note={t.statsSolvedNote}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </section>
+              <dl className="bv-figures bv-figures-4 mt-6">
+                {details.map(({ label, value, note }) => (
+                  <div key={label}>
+                    <dt className="font-semibold text-[var(--bv-muted)]">{label}</dt>
+                    <dd className="mt-1 text-2xl font-bold tabular-nums">{value}</dd>
+                    <dd className="mt-1 text-sm text-[var(--bv-muted)]">{note}</dd>
+                  </div>
+                ))}
+              </dl>
 
               {stats.matchesPlayed === 0 && stats.challengesCompleted === 0 && (
-                <div className={`rounded-3xl border p-6 text-center ${darkMode ? 'border-emerald-400/20 bg-emerald-400/5' : 'border-emerald-200 bg-emerald-50'}`}>
-                  <Target className="mx-auto mb-3 h-9 w-9 text-emerald-500" />
-                  <h2 className="text-xl font-black">{t.statsEmptyTitle}</h2>
-                  <p className={`mt-2 ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.statsEmptyBody}</p>
+                <div className="bv-glass mt-6 rounded-xl p-6">
+                  <h2 className="text-xl font-bold">{t.statsEmptyTitle}</h2>
+                  <p className="mt-2 text-[var(--bv-muted)]">{t.statsEmptyBody}</p>
                   <Link href="/challenge" className="bv-button-primary mt-4">
                     {t.challenge}
                   </Link>
@@ -290,142 +222,46 @@ export default function Statistics() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
 
-type Accent = 'sky' | 'emerald' | 'amber';
-
-const accentClasses: Record<Accent, { icon: string; value: string }> = {
-  sky: { icon: 'bg-sky-500/10 text-sky-500', value: 'text-sky-600 dark:text-sky-300' },
-  emerald: { icon: 'bg-emerald-500/10 text-emerald-500', value: 'text-emerald-700 dark:text-emerald-300' },
-  amber: { icon: 'bg-amber-500/10 text-amber-500', value: 'text-amber-700 dark:text-amber-300' },
-};
-
-function StatCard({
-  label,
-  value,
-  note,
-  icon: Icon,
-  accent,
-  darkMode,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  icon: typeof Gamepad2;
-  accent: Accent;
-  darkMode: boolean;
-}) {
-  const colors = accentClasses[accent];
+function ChartCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-[var(--bv-muted)]">{label}</p>
-          <p className={`mt-2 text-3xl font-black tabular-nums ${colors.value}`}>{value}</p>
-          <p className="mt-1 text-xs text-[var(--bv-muted)]">{note}</p>
-        </div>
-        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${colors.icon}`}>
-          <Icon className="h-5 w-5" />
-        </span>
-      </div>
-    </article>
-  );
-}
-
-function ChartCard({
-  title,
-  description,
-  icon: Icon,
-  darkMode,
-  children,
-}: {
-  title: string;
-  description: string;
-  icon: typeof Activity;
-  darkMode: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <article className={`bv-glass-soft bv-card rounded-3xl border p-5 shadow-sm sm:p-6 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
-      <div className="mb-5 flex items-start gap-3">
-        <span className={`grid h-10 w-10 place-items-center rounded-xl ${darkMode ? 'bg-emerald-400/10 text-emerald-300' : 'bg-emerald-100 text-emerald-700'}`}>
-          <Icon className="h-5 w-5" />
-        </span>
-        <div>
-          <h2 className="font-black sm:text-lg">{title}</h2>
-          <p className="text-sm text-[var(--bv-muted)]">{description}</p>
-        </div>
-      </div>
+    <section className="bv-glass rounded-xl p-5 sm:p-6">
+      <h2 className="text-xl font-bold">{title}</h2>
+      <p className="mb-5 mt-1 text-[var(--bv-muted)]">{description}</p>
       {children}
-    </article>
+    </section>
   );
 }
 
-function InsightCard({
-  icon: Icon,
-  title,
-  value,
-  note,
-  darkMode,
-}: {
-  icon: typeof Flame;
-  title: string;
-  value: string;
-  note: string;
-  darkMode: boolean;
-}) {
-  return (
-    <article className={`bv-glass-soft bv-card flex items-center gap-4 rounded-3xl border p-5 ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
-      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${darkMode ? 'bg-amber-400/10 text-amber-300' : 'bg-amber-100 text-amber-700'}`}>
-        <Icon className="h-6 w-6" />
-      </span>
-      <div>
-        <p className="text-sm font-semibold text-[var(--bv-muted)]">{title}</p>
-        <p className="mt-0.5 text-xl font-black tabular-nums">{value}</p>
-        <p className="text-xs text-[var(--bv-muted)]">{note}</p>
-      </div>
-    </article>
-  );
-}
-
-function LoginState({ darkMode }: { darkMode: boolean }) {
+function LoginState() {
   const { t } = usePieceContext();
   return (
-    <div className={`rounded-3xl border p-10 text-center ${darkMode ? 'border-white/10 bg-slate-900/80' : 'border-[var(--bv-line)] bg-white'}`}>
-      <BarChart3 className="mx-auto mb-4 h-12 w-12 text-emerald-500" />
-      <h2 className="text-2xl font-black">{t.statsLoginTitle}</h2>
-      <p className={`mx-auto mt-2 max-w-md ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>{t.statsLoginBody}</p>
+    <section className="bv-glass rounded-xl p-6 sm:p-8">
+      <h2 className="text-2xl font-bold">{t.statsLoginTitle}</h2>
+      <p className="mt-2 max-w-prose text-[var(--bv-muted)]">{t.statsLoginBody}</p>
       <Link href="/login" className="bv-button-primary mt-5 px-6">{t.signin}</Link>
-    </div>
+    </section>
   );
 }
 
-function ErrorState({ message, darkMode }: { message: string; darkMode: boolean }) {
+function ErrorState({ message }: { message: string }) {
   const { t } = usePieceContext();
   return (
-    <div className={`rounded-3xl border p-10 text-center ${darkMode ? 'border-rose-400/20 bg-rose-400/5' : 'border-rose-100 bg-white/85'}`}>
-      <RefreshCw className="mx-auto mb-4 h-10 w-10 text-rose-500" />
-      <p className="font-semibold text-rose-500">{message}</p>
+    <section className="bv-glass rounded-xl p-6 sm:p-8">
+      <p role="alert" className="font-semibold text-[var(--bv-danger)]">{message}</p>
       <button type="button" onClick={() => window.location.reload()} className="bv-button-primary mt-5">{t.retry}</button>
-    </div>
+    </section>
   );
 }
 
-function StatisticsSkeleton({ darkMode }: { darkMode: boolean }) {
+function StatisticsSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className={`h-36 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-[var(--bv-line)] bg-white'}`} />
-        ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, index) => (
-          <div key={index} className={`h-96 animate-pulse rounded-3xl border ${darkMode ? 'border-white/10 bg-slate-900' : 'border-[var(--bv-line)] bg-white'}`} />
-        ))}
-      </div>
+      {['h-32', 'h-52', 'h-80'].map((height) => <div key={height} className={`bv-skeleton-block rounded-xl ${height}`} />)}
     </div>
   );
 }

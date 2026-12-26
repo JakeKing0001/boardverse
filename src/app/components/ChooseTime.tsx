@@ -17,8 +17,10 @@ import {
     STOCKFISH_LEVELS,
 } from '../../lib/stockfish';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { formatDuration } from '../../lib/formatText';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 
 type GameMode = 'ai' | 'multiplayer';
 
@@ -255,22 +257,24 @@ export default function ChooseTime() {
 
     return (
         <div className="bv-page">
-            <div className="bv-nav-slot">
+            <div className="bv-nav-slot on-band">
                 <NavBar current={1} />
             </div>
             <main className="bv-page-with-nav min-h-screen text-[var(--bv-text)]">
-                <div className="bv-shell py-10 sm:py-14">
-                    <header>
-                        <p className="bv-eyebrow">
+                <PageBand
+                    title={t.chooseTimeTitle}
+                    lead={t.chooseTimeDescription}
+                    piece={selectedMode === 'ai' ? 'N' : 'P'}
+                    width=""
+                >
+                    <p className="bv-eyebrow mt-4">
                             <ModeIcon aria-hidden="true" className="h-4 w-4" />
                             <span>{selectedMode === 'ai' ? t.ai : t.multiplayer}</span>
                         </p>
-                        <h1 className="bv-page-title mt-2">{t.chooseTimeTitle}</h1>
-                        <p className="bv-lead mt-3">{t.chooseTimeDescription}</p>
-                    </header>
-
+                </PageBand>
+                <div className="bv-shell py-8 sm:py-10">
                     {selectedMode === 'ai' && (
-                        <section className="bv-glass mt-8 rounded-2xl p-5 sm:p-6">
+                    <section className="bv-glass mb-5 rounded-2xl p-5 sm:p-6">
                             <div className="flex flex-col gap-5">
                                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                                     <div>
@@ -313,7 +317,7 @@ export default function ChooseTime() {
                         </section>
                     )}
 
-                    <div className="mt-8 grid gap-5 lg:grid-cols-3">
+                    <div className="grid gap-5 lg:grid-cols-3">
                         {categories.map((category) => {
                             const Icon = category.icon;
 
@@ -365,6 +369,7 @@ export default function ChooseTime() {
                     </section>
                 </div>
             </main>
+            <SiteFooter />
 
             {showCustomForm && (
                 <CustomTimeForm

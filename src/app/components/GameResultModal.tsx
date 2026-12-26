@@ -1,7 +1,8 @@
 "use client";
 
-import { RotateCcw, Trophy, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import type { ReactNode } from "react";
+import PieceScene, { type SceneSquare } from "./PieceScene";
 
 interface GameResultModalProps {
   title: string;
@@ -11,7 +12,15 @@ interface GameResultModalProps {
   secondaryLabel?: string;
   onSecondary?: () => void | Promise<void>;
   celebration?: boolean;
+  /** Chi ha vinto: in testa alla finestra il re sconfitto è coricato accanto all'altro. */
+  winner?: "white" | "black" | "draw";
 }
+
+const RESULT_SCENES: Record<"white" | "black" | "draw", SceneSquare[]> = {
+  white: [{ tone: "green" }, { piece: "K", tone: "gold" }, { piece: "k", tone: "light", isFallen: true }, { tone: "dark" }],
+  black: [{ tone: "green" }, { piece: "k", tone: "gold" }, { piece: "K", tone: "ink", isFallen: true }, { tone: "light" }],
+  draw: [{ tone: "green" }, { piece: "K", tone: "dark" }, { piece: "k", tone: "light" }, { tone: "green" }],
+};
 
 const CONFETTI_COLORS = ["#0b5d44", "#5cab86", "#f5b81f", "#a06a4a"];
 
@@ -31,6 +40,7 @@ export default function GameResultModal({
   secondaryLabel,
   onSecondary,
   celebration = true,
+  winner,
 }: GameResultModalProps) {
   return (
     <div
@@ -39,7 +49,7 @@ export default function GameResultModal({
       aria-modal="true"
       aria-labelledby="game-result-title"
     >
-      <section className="bv-glass-strong animate-fade-in relative w-full max-w-md overflow-hidden rounded-2xl p-6 text-[var(--bv-text)] shadow-2xl sm:p-8">
+      <section className="bv-glass-strong animate-fade-in relative w-full max-w-md overflow-hidden rounded-2xl text-[var(--bv-text)] shadow-2xl">
         {celebration && (
           <div
             aria-hidden="true"
@@ -63,8 +73,8 @@ export default function GameResultModal({
           </div>
         )}
 
-        <div className="relative z-10">
-          {celebration && <Trophy className="mb-5 h-9 w-9 text-[var(--bv-accent)]" aria-hidden="true" />}
+        {winner && <PieceScene squares={RESULT_SCENES[winner]} className="w-full" />}
+        <div className="relative z-10 p-6 sm:p-8">
           <h2
             id="game-result-title"
             className="text-3xl font-bold tracking-tight"

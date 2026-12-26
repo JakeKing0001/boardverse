@@ -7,7 +7,9 @@ import BlockedPlayers from './BlockedPlayers';
 import ChangePassword from './ChangePassword';
 import DeleteAccount from './DeleteAccount';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 import { settingsUser } from '../../../services/auth';
 import { areEmailAlertsAvailable } from '../../../services/inbox';
 import toast from 'react-hot-toast';
@@ -296,17 +298,13 @@ export default function ProfileSettings() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
-      <main className="bv-page-with-nav min-h-screen px-4 pb-16 text-[var(--bv-text)]">
-        <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="bv-glass mb-6 rounded-3xl p-6 shadow-lg">
-            <h1 className="text-3xl font-bold">{t.profileSettings}</h1>
-            <p className="mt-2">{t.manageProfilePreferences}</p>
-          </div>
+      <main className="bv-page-with-nav min-h-screen pb-16 text-[var(--bv-text)]">
+        <PageBand title={t.profileSettings} lead={t.manageProfilePreferences} piece="P" width="max-w-4xl" />
+        <div className="bv-shell max-w-4xl pt-8 sm:pt-10">
 
           {/* Settings Content */}
           <div className="bv-glass bv-form overflow-hidden rounded-3xl shadow-lg">
@@ -316,9 +314,7 @@ export default function ProfileSettings() {
                 type="button"
                 aria-pressed={activeTab === 'personal'}
                 onClick={() => setActiveTab('personal')}
-                className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'personal'
-                  ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
-                  : `${darkMode ? 'text-slate-400 hover:text-white' : 'text-green-600 hover:text-green-700'}`}`}
+                className="px-5 py-3"
               >
                 {t.personalData}
               </button>
@@ -326,9 +322,7 @@ export default function ProfileSettings() {
                 type="button"
                 aria-pressed={activeTab === 'notifications'}
                 onClick={() => setActiveTab('notifications')}
-                className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'notifications'
-                  ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
-                  : `${darkMode ? 'text-slate-400 hover:text-white' : 'text-green-600 hover:text-green-700'}`}`}
+                className="px-5 py-3"
               >
                 {t.notifications}
               </button>
@@ -336,9 +330,7 @@ export default function ProfileSettings() {
                 type="button"
                 aria-pressed={activeTab === 'privacy'}
                 onClick={() => setActiveTab('privacy')}
-                className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'privacy'
-                  ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
-                  : `${darkMode ? 'text-slate-400 hover:text-white' : 'text-green-600 hover:text-green-700'}`}`}
+                className="px-5 py-3"
               >
                 {t.privacy}
               </button>
@@ -346,9 +338,7 @@ export default function ProfileSettings() {
                 type="button"
                 aria-pressed={activeTab === 'preferences'}
                 onClick={() => setActiveTab('preferences')}
-                className={`px-6 py-4 font-medium text-sm focus:outline-none transition-colors ${activeTab === 'preferences'
-                  ? `${darkMode ? 'text-white border-b-2 border-slate-500' : 'text-green-800 border-b-2 border-green-500'}`
-                  : `${darkMode ? 'text-slate-400 hover:text-white' : 'text-green-600 hover:text-green-700'}`}`}
+                className="px-5 py-3"
               >
                 {t.preferences}
               </button>
@@ -363,8 +353,8 @@ export default function ProfileSettings() {
                     <div className="flex flex-col md:flex-row gap-6">
                       {/* Avatar Upload */}
                       <div className="flex flex-col items-center space-y-4">
-                        <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-md">
-                          <Avatar src={profileData?.avatar} size={128} className="w-full h-full object-cover" />
+                        <div className="h-32 w-32 overflow-hidden rounded-2xl">
+                          <Avatar src={profileData?.avatar} name={profileData?.username} size={128} className="w-full h-full object-cover" />
                         </div>
                         <label className="bv-button-secondary relative cursor-pointer text-sm focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--bv-focus)]">
                           {t.changeAvatar}
@@ -779,6 +769,7 @@ export default function ProfileSettings() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

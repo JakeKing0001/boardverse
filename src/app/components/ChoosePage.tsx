@@ -2,24 +2,26 @@
 
 import GameModeList from "./GameModeList";
 import NavBar from "./NavBar";
+import PageBand from "./PageBand";
 import { usePieceContext } from "./PieceContext";
+import SiteFooter from "./SiteFooter";
 
 export default function ChoosePage() {
   const { t } = usePieceContext();
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={1} />
       </div>
 
       <main className="bv-page-with-nav">
-        <div className="bv-shell max-w-4xl py-10 sm:py-14">
-          <h1 className="bv-page-title">{t.chooseMode}</h1>
-          <p className="bv-lead mb-8 mt-3">{t.chooseModeDescription}</p>
+        <PageBand title={t.chooseMode} lead={t.chooseModeDescription} piece="R" width="" />
+        <div className="bv-shell py-8 sm:py-10">
           <GameModeList />
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -17,10 +17,10 @@ import type { GameSummary } from '../../types/domain';
 export default function App({ mode, time, fen_challenge, check_moves, gameData, onGameChange }: { mode: string, time: number, fen_challenge: string, check_moves: number, gameData?: GameSummary, onGameChange?: () => Promise<GameSummary | null> }) {
 
     return (
-        <div className="bv-page relative min-h-screen w-full overflow-x-hidden">
-            <div className="relative z-10">
-                <ChessBoard mode={mode} time={time} fen_challenge={fen_challenge} check_moves={check_moves} gameData={gameData} onGameChange={onGameChange} />
-            </div>
+      <div className="bv-page game-table relative min-h-screen w-full overflow-x-hidden">
+        <div className="relative z-10">
+          <ChessBoard mode={mode} time={time} fen_challenge={fen_challenge} check_moves={check_moves} gameData={gameData} onGameChange={onGameChange} />
         </div>
+      </div>
     );
 }

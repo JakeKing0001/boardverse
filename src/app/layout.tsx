@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | BoardVerse",
   },
   description: "Scacchi in due sullo stesso schermo, online o contro Stockfish, con problemi di matto e scacchiera 3D.",
-  icons: { icon: "/logo_scacchi.svg" },
+  icons: { icon: "/logo.svg" },
   applicationName: "BoardVerse",
   category: "games",
   openGraph: {
@@ -35,8 +35,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#17211d" },
+    { media: "(prefers-color-scheme: light)", color: "#0a4737" },
+    { media: "(prefers-color-scheme: dark)", color: "#11362a" },
   ],
 };
 

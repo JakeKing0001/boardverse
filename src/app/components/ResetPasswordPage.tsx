@@ -10,6 +10,7 @@ import { formatText } from "../../lib/formatText";
 import { getPasswordProblem } from "../../lib/passwordRules";
 import { isRecoverySession } from "../../lib/recoverySession";
 import { PasswordField } from "./FormField";
+import AuthRank from "./AuthRank";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 
@@ -79,11 +80,12 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
       <main className="bv-auth-page">
         <div className="bv-glass bv-auth-card text-[var(--bv-text)]" aria-busy={linkState === "checking"}>
+          <AuthRank />
           {linkState !== "checking" && (
             <h1 className="text-2xl [overflow-wrap:anywhere] font-bold tracking-tight md:text-3xl">
               {username ? formatText(t.newPasswordFor, { name: username }) : t.newPasswordTitle}

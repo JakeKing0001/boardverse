@@ -946,6 +946,8 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
     return (
         <>
             <Sidebar />
+            <main>
+            <h1 className="sr-only">{t[mode]}</h1>
             {isInCheck && !isReviewing && <div aria-hidden="true" className="check-border-overlay" />}
             {boardView === '3d' && (
                 <div className="board-3d-top-hud" aria-label={t.boardView3DMode}>
@@ -970,7 +972,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                 {mode === "online" && (
                     <div className={boardView === '3d'
                         ? 'board-3d-player-stack'
-                        : 'flex justify-center gap-2 pb-4 pl-12 sm:gap-6 sm:pl-0 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
+                        : 'on-band flex justify-center gap-2 pb-4 pl-12 sm:gap-6 sm:pl-0 xl:-mr-44 xl:min-w-[100px] xl:flex-col xl:gap-8 xl:pb-0'}>
 
                         {/* Nero */}
                         <div className={boardView === '3d'
@@ -978,8 +980,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
                             <Avatar
                                 src={guestUser?.avatar}
+                                name={guestUser?.username}
                                 size={56}
-                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-full border-2 sm:border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-lg border-2 sm:border-4 ${!isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.black}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
@@ -998,8 +1001,9 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             : 'flex min-w-0 items-center gap-2 xl:flex-col xl:gap-0'}>
                             <Avatar
                                 src={hostUser?.avatar}
+                                name={hostUser?.username}
                                 size={56}
-                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-full border-2 sm:border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
+                                className={`${boardView === '3d' ? 'h-14 w-14' : 'h-8 w-8 shrink-0 sm:h-10 sm:w-10 xl:h-14 xl:w-14'} rounded-lg border-2 sm:border-4 ${isWhite ? 'border-yellow-400' : 'border-gray-300'}`}
                             />
                             <span className={boardView === '3d' ? 'board-3d-player-color mt-1 font-semibold' : 'sr-only xl:not-sr-only xl:mt-1 xl:font-semibold'}>{t.white}</span>
                             <span className="flex min-w-0 flex-col xl:items-center">
@@ -1014,12 +1018,6 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
                 {/* Sezione principale con scacchiera */}
                 <div className="flex-1 flex flex-col items-center justify-center relative">
-
-                    {/* {gameId && (
-                        <div className="text-center mb-4 text-sm text-gray-600 select-all">
-                            <span className="font-semibold">ID Partita:</span> {gameId}
-                        </div>
-                    )} */}
 
                     {showPromotionDiv && (
                         <PromotionModal onPromotionComplete={handlePromotionComplete} isWhite={isWhite} />
@@ -1039,6 +1037,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                             secondaryLabel={t.close}
                             onSecondary={() => setResultDismissed(true)}
                             celebration={hasWon}
+                            winner={onlineOutcome.result}
                         />
                     )}
                     {showMovesDiv && (
@@ -1052,7 +1051,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
 
                     <div className="board-game-shell flex w-full flex-col items-center gap-3 mx-auto xl:items-start xl:-translate-x-32">
                         {mode === 'ai' && boardView === '2d' && (
-                            <div className="self-end text-base font-semibold text-[var(--bv-muted)] sm:self-center xl:self-start">
+                            <div className="on-band self-end text-base font-semibold text-[var(--bv-text)] sm:self-center xl:self-start">
                                 {engineStatus || `${t.stockfishDifficulty}: ${t[stockfishLevel.key]} · ${stockfishDifficulty}/5`}
                             </div>
                         )}
@@ -1127,6 +1126,7 @@ export default function ChessBoard({ mode, time, fen_challenge, check_moves, gam
                     {(check_moves ?? 0) > 0 && <ChessMoves check_moves={checkMoves ?? 0} />}
                 </div>
             </div>
+            </main>
         </>
     );
 }

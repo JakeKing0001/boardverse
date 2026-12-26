@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
-  ChevronRight,
   CircleHelp,
   LockKeyhole,
   Target,
@@ -13,8 +12,11 @@ import { formatText } from '../../lib/formatText';
 import { challengeHref } from './challengeHref';
 import { DIFFICULTY_LABELS } from './challengeLabels';
 import DailyChallengeCard from './DailyChallengeCard';
+import MiniBoard from './MiniBoard';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 import {
   getChallenge,
   localizeChallenge,
@@ -135,21 +137,15 @@ export default function Challenge() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
       <main
-        className="bv-page-with-nav min-h-screen px-4 pb-10 text-[var(--bv-text)] sm:px-6"
+        className="bv-page-with-nav min-h-screen text-[var(--bv-text)]"
       >
-        <div className="mx-auto max-w-6xl py-10 sm:py-12">
-          <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1 className="bv-page-title">{t.challenge}</h1>
-              <p className="bv-lead mt-3">{t.challengeDescription}</p>
-            </div>
-
-            <div className="w-full lg:w-80">
+        <PageBand title={t.challenge} lead={t.challengeDescription} piece="Q" width="">
+          <div className="mt-5 w-full max-w-sm">
               <div className="mb-2 flex items-center justify-between text-base">
                 <span className="font-semibold">{t.challengeProgress}</span>
                 <span className="font-bold tabular-nums">{completedCount}/{orderedChallenges.length}</span>
@@ -166,18 +162,22 @@ export default function Challenge() {
                 />
               </div>
             </div>
-          </header>
+        </PageBand>
+        <div className="bv-shell py-8 sm:py-10">
 
-          <div className="mb-8 grid gap-4 lg:grid-cols-2">
+          <div className="feature-grid mb-8">
             <DailyChallengeCard />
             {nextChallenge && !isLoading && (
-              <Link href={challengeHref(nextChallenge)} className="bv-row bv-glass rounded-2xl">
-                <Target aria-hidden="true" className="h-6 w-6 text-[var(--bv-primary)]" />
-                <span>
-                  <span className="block text-sm text-[var(--bv-muted)]">{t.challengeNext}</span>
-                  <span className="block text-lg font-bold">{localizeChallenge(nextChallenge, language).title}</span>
+              <Link href={challengeHref(nextChallenge)} className="board-card bv-glass bv-card">
+                <MiniBoard fen={nextChallenge.fen} className="board-card-board" />
+                <span className="min-w-0">
+                  <span className="bv-eyebrow">
+                    <Target aria-hidden="true" className="h-4 w-4 text-[var(--bv-primary)]" />
+                    {t.challengeNext}
+                  </span>
+                  <span className="mt-1 block text-2xl font-bold tracking-tight">{localizeChallenge(nextChallenge, language).title}</span>
+                  <span className="mt-1 block text-base text-[var(--bv-muted)]">{formatText(t.mateIn, { n: nextChallenge.number_moves })}</span>
                 </span>
-                <ChevronRight aria-hidden="true" className="bv-row-arrow h-5 w-5" />
               </Link>
             )}
           </div>
@@ -221,7 +221,7 @@ export default function Challenge() {
             </div>
           ) : (
             visibleChallenges.length > 0 ? (
-              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-5 lg:grid-cols-2">
                 {visibleChallenges.map((challenge) => (
                   <ChallengeCard
                     key={challenge.id}
@@ -245,6 +245,7 @@ export default function Challenge() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
@@ -263,29 +264,32 @@ function ChallengeCard({
   return (
     <Link
       href={challengeHref(challenge)}
-      className="bv-glass bv-card flex flex-col rounded-2xl p-5 text-[var(--bv-text)] no-underline"
+      className="puzzle-card bv-glass bv-card"
     >
-      <div className="flex items-center justify-between gap-3">
+      <MiniBoard fen={challenge.fen} className="puzzle-card-board" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-semibold ${difficulty.badge}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${difficulty.dot}`} />
           {t[DIFFICULTY_LABELS[challenge.difficulty] ?? DIFFICULTY_LABELS.beginner]}
         </span>
-        <span className="mr-auto text-sm text-[var(--bv-muted)]">{theme}</span>
+          <span className="text-sm text-[var(--bv-muted)]">{theme}</span>
         {isCompleted && (
-          <CheckCircle2 className="h-6 w-6 text-[var(--bv-primary)]" aria-label={t.challengeDone} />
+          <CheckCircle2 className="ml-auto h-6 w-6 text-[var(--bv-primary)]" aria-label={t.challengeDone} />
         )}
       </div>
 
-      <h2 className="mt-4 text-xl font-bold tracking-tight">
+        <h2 className="mt-2 text-xl font-bold tracking-tight">
         {challenge.sort_order ?? challenge.id}. {title}
       </h2>
-      <p className="mt-2 line-clamp-3 flex-1 text-base leading-6 text-[var(--bv-muted)]">
+        <p className="mt-1 line-clamp-3 flex-1 text-base leading-6 text-[var(--bv-muted)]">
         {description}
       </p>
 
-      <div className="mt-5 flex items-center justify-between border-t border-[var(--bv-line)] pt-3 text-base">
+        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 text-base">
         <span className="font-semibold">{formatText(t.mateIn, { n: challenge.number_moves })}</span>
         <span className="tabular-nums text-[var(--bv-muted)]">Rating {challenge.rating}</span>
+      </div>
       </div>
     </Link>
   );
@@ -294,7 +298,7 @@ function ChallengeCard({
 function ChallengeSkeleton() {
   const { t } = usePieceContext();
   return (
-    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-label={t.loading}>
+    <div className="grid gap-5 lg:grid-cols-2" aria-label={t.loading}>
       {Array.from({ length: 6 }).map((_, index) => (
         <div key={index} className="bv-skeleton-block h-56 rounded-2xl" />
       ))}

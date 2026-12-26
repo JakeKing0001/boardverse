@@ -6,6 +6,7 @@ import { formatText } from '../../lib/formatText';
 import type { UserProfile } from '../../types/domain';
 import ContactLink from './ContactLink';
 import DeleteAccount from './DeleteAccount';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
 
 /** Prende il posto del sito finché l'account è sospeso. */
@@ -19,8 +20,8 @@ export default function SuspendedPage({ user }: { user: UserProfile }) {
 
   return (
     <main className="bv-page min-h-screen text-[var(--bv-text)]">
-      <div className="bv-shell max-w-3xl py-14">
-        <h1 className="bv-page-title">{t.suspendedTitle}</h1>
+      <PageBand title={t.suspendedTitle} piece="K" />
+      <div className="bv-shell max-w-3xl pb-14 pt-2">
         {user.suspension_reason && (
           <p className="mt-6 whitespace-pre-line break-words text-lg">{formatText(t.suspendedReason, { reason: user.suspension_reason })}</p>
         )}

@@ -1,11 +1,13 @@
 "use client";
 
-import { ContactShadows, OrbitControls, PerspectiveCamera } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PerspectiveCamera as ThreePerspectiveCamera } from 'three';
 import { CAMERA_FOV, CAMERA_TARGET, getBoardView } from '../../lib/boardCamera';
 import type { LegalMoveTarget, MoveHighlight } from '../../lib/chessView';
+import { getPieceGeometry } from '../../lib/pieceGeometry';
+import type { PieceLetter } from '../../lib/pieceShadows';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
 
@@ -33,203 +35,8 @@ interface SceneSquare {
   rankIndex: number;
 }
 
-interface PiecePalette {
-  color: string;
-  emissive: string;
-  emissiveIntensity: number;
-}
-
-function PieceMaterial({ color, emissive, emissiveIntensity }: PiecePalette) {
-  return (
-    <meshStandardMaterial
-      color={color}
-      emissive={emissive}
-      emissiveIntensity={emissiveIntensity}
-      metalness={0.18}
-      roughness={0.24}
-    />
-  );
-}
-
-function PieceBase({ palette }: { palette: PiecePalette }) {
-  return (
-    <>
-      <mesh castShadow position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.34, 0.39, 0.14, 32]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.18, 0]}>
-        <cylinderGeometry args={[0.27, 0.33, 0.1, 32]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function PawnShape({ palette }: { palette: PiecePalette }) {
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.42, 0]}>
-        <cylinderGeometry args={[0.14, 0.23, 0.42, 28]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.69, 0]}>
-        <sphereGeometry args={[0.2, 28, 20]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function RookShape({ palette }: { palette: PiecePalette }) {
-  const battlements = [
-    [-0.2, 0, 0],
-    [0.2, 0, 0],
-    [0, 0, -0.2],
-    [0, 0, 0.2],
-  ] as const;
-
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.52, 0]}>
-        <cylinderGeometry args={[0.24, 0.28, 0.6, 16]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.81, 0]}>
-        <cylinderGeometry args={[0.32, 0.27, 0.16, 16]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      {battlements.map(([x, , z], index) => (
-        <mesh key={index} castShadow position={[x, 0.96, z]}>
-          <boxGeometry args={[0.18, 0.22, 0.18]} />
-          <PieceMaterial {...palette} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
-function KnightShape({ palette }: { palette: PiecePalette }) {
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.48, 0.03]} rotation={[-0.28, 0, 0]}>
-        <coneGeometry args={[0.29, 0.62, 20]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.78, 0.14]} rotation={[-0.2, 0, 0]}>
-        <sphereGeometry args={[0.24, 24, 18]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.82, 0.35]} rotation={[0.45, 0, 0]}>
-        <boxGeometry args={[0.28, 0.2, 0.34]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[-0.11, 1.02, 0.07]} rotation={[0.05, 0, -0.14]}>
-        <coneGeometry args={[0.07, 0.24, 12]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0.11, 1.02, 0.07]} rotation={[0.05, 0, 0.14]}>
-        <coneGeometry args={[0.07, 0.24, 12]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function BishopShape({ palette }: { palette: PiecePalette }) {
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.51, 0]}>
-        <coneGeometry args={[0.27, 0.6, 28]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.83, 0]}>
-        <sphereGeometry args={[0.2, 28, 20]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 1.04, 0]}>
-        <coneGeometry args={[0.09, 0.28, 20]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function QueenShape({ palette }: { palette: PiecePalette }) {
-  const crownPoints = Array.from({ length: 6 }, (_, index) => {
-    const angle = (index / 6) * Math.PI * 2;
-    return [Math.cos(angle) * 0.23, 0.98, Math.sin(angle) * 0.23] as const;
-  });
-
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.56, 0]}>
-        <coneGeometry args={[0.31, 0.7, 32]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.87, 0]}>
-        <torusGeometry args={[0.24, 0.065, 12, 32]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      {crownPoints.map(([x, y, z], index) => (
-        <mesh key={index} castShadow position={[x, y, z]}>
-          <sphereGeometry args={[0.085, 18, 14]} />
-          <PieceMaterial {...palette} />
-        </mesh>
-      ))}
-      <mesh castShadow position={[0, 1.07, 0]}>
-        <sphereGeometry args={[0.12, 22, 16]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function KingShape({ palette }: { palette: PiecePalette }) {
-  return (
-    <>
-      <PieceBase palette={palette} />
-      <mesh castShadow position={[0, 0.57, 0]}>
-        <coneGeometry args={[0.31, 0.72, 32]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 0.91, 0]}>
-        <cylinderGeometry args={[0.22, 0.27, 0.13, 28]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 1.13, 0]}>
-        <boxGeometry args={[0.12, 0.38, 0.12]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-      <mesh castShadow position={[0, 1.18, 0]}>
-        <boxGeometry args={[0.38, 0.12, 0.12]} />
-        <PieceMaterial {...palette} />
-      </mesh>
-    </>
-  );
-}
-
-function PieceShape({ piece, palette }: { piece: string; palette: PiecePalette }) {
-  switch (piece.toLowerCase()) {
-    case 'r':
-      return <RookShape palette={palette} />;
-    case 'n':
-      return <KnightShape palette={palette} />;
-    case 'b':
-      return <BishopShape palette={palette} />;
-    case 'q':
-      return <QueenShape palette={palette} />;
-    case 'k':
-      return <KingShape palette={palette} />;
-    default:
-      return <PawnShape palette={palette} />;
-  }
-}
+// Il profilo del cavallo guarda di lato: girato così si riconosce dalla telecamera e punta verso l'avversario.
+const KNIGHT_TURN = -0.5;
 
 const ChessPiece3D = memo(function ChessPiece3D({
   piece,
@@ -246,11 +53,7 @@ const ChessPiece3D = memo(function ChessPiece3D({
 }) {
   const [hovered, setHovered] = useState(false);
   const isWhite = piece === piece.toUpperCase();
-  const palette: PiecePalette = {
-    color: isWhite ? '#f7f1e6' : '#182433',
-    emissive: checked ? '#ef4444' : selected ? '#fbbf24' : hovered ? '#14b8a6' : '#000000',
-    emissiveIntensity: checked ? 0.75 : selected ? 0.48 : hovered ? 0.18 : 0,
-  };
+  const letter = piece.toLowerCase() as PieceLetter;
 
   const handleClick = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
@@ -268,7 +71,20 @@ const ChessPiece3D = memo(function ChessPiece3D({
       }}
       onPointerLeave={() => setHovered(false)}
     >
-      <PieceShape piece={piece} palette={palette} />
+      <mesh
+        castShadow
+        receiveShadow
+        geometry={getPieceGeometry(letter)}
+        rotation={[0, letter === 'n' ? (isWhite ? KNIGHT_TURN : Math.PI + KNIGHT_TURN) : 0, 0]}
+      >
+        <meshStandardMaterial
+          color={isWhite ? '#fbf3e2' : '#262a28'}
+          emissive={checked ? '#ef4444' : selected ? '#fbbf24' : hovered ? '#2f8a65' : '#000000'}
+          emissiveIntensity={checked ? 0.75 : selected ? 0.42 : hovered ? 0.2 : 0}
+          metalness={0}
+          roughness={isWhite ? 0.42 : 0.34}
+        />
+      </mesh>
     </group>
   );
 });
@@ -320,12 +136,12 @@ function BoardSquare3D({
 }) {
   const light = (fileIndex + rankIndex) % 2 === 0;
   const baseColor = darkMode
-    ? light ? '#60758a' : '#1e3044'
-    : light ? '#ead8b7' : '#945b40';
+    ? light ? '#97a897' : '#3f5a4b'
+    : light ? '#d8bb88' : '#76412a';
   const emissive = selected
     ? '#fbbf24'
     : isLastMove
-      ? '#22d3ee'
+      ? '#f5b81f'
       : highlight
         ? '#10b981'
         : '#000000';
@@ -353,7 +169,7 @@ function BoardSquare3D({
 }
 
 function BoardFrame({ darkMode }: { darkMode: boolean }) {
-  const frameColor = darkMode ? '#0b1320' : '#4a2b21';
+  const frameColor = darkMode ? '#0b1511' : '#43271a';
   return (
     <>
       <mesh receiveShadow position={[0, -0.2, 0]}>
@@ -401,6 +217,8 @@ function ChessScene({
     () => new Set(lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : []),
     [lastMove],
   );
+  // Il tavolo ha il verde del menu e delle testate.
+  const tableColor = darkMode ? '#0c231b' : '#0a4737';
   const checkedPiece = isInCheck ? (whiteToMove ? 'K' : 'k') : null;
   const { width, height } = useThree((state) => state.size);
   const cameraRef = useRef<ThreePerspectiveCamera>(null);
@@ -417,34 +235,36 @@ function ChessScene({
     <>
       {immersive && (
         <>
-          <color attach="background" args={[darkMode ? '#050b12' : '#dfece6']} />
-          <fog attach="fog" args={[darkMode ? '#050b12' : '#dfece6', distance, distance + 20]} />
+          <color attach="background" args={[tableColor]} />
+          <fog attach="fog" args={[tableColor, distance, distance + 20]} />
           <mesh receiveShadow position={[0, -0.43, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[60, 60]} />
-            <meshStandardMaterial
-              color={darkMode ? '#07131a' : '#c8ddd3'}
-              metalness={0.08}
-              roughness={0.82}
-            />
+            <meshStandardMaterial color={tableColor} roughness={0.95} />
           </mesh>
-          <gridHelper
-            args={[44, 44, darkMode ? '#1b766a' : '#6fa493', darkMode ? '#102f2e' : '#aac8bd']}
-            position={[0, -0.405, 0]}
-          />
         </>
       )}
       <PerspectiveCamera ref={cameraRef} makeDefault fov={CAMERA_FOV} position={cameraPosition} />
-      <ambientLight intensity={0.78} />
-      <hemisphereLight args={[darkMode ? '#9bd8ff' : '#fff8df', darkMode ? '#07101b' : '#6b4533', 1.1]} />
+      {/* Riflessi disegnati qui: nessuna immagine da scaricare. */}
+      <Environment resolution={64} frames={1}>
+        <Lightformer form="rect" intensity={2.2} position={[0, 6, 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[10, 6, 1]} />
+        <Lightformer form="rect" intensity={1.1} position={[-6, 2, 3]} rotation={[0, Math.PI / 2, 0]} scale={[8, 3, 1]} />
+        <Lightformer form="rect" intensity={0.5} color="#ffd9a0" position={[6, 2, -3]} rotation={[0, -Math.PI / 2, 0]} scale={[8, 3, 1]} />
+      </Environment>
+      <ambientLight intensity={0.35} />
       <directionalLight
         castShadow
-        color={darkMode ? '#d8f5ff' : '#fff4d6'}
-        intensity={2.15}
-        position={[5, 9, 6]}
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
+        color="#fff3dc"
+        intensity={2.3}
+        position={[-5, 9, 5]}
+        shadow-mapSize-width={2048}
+        shadow-mapSize-height={2048}
+        shadow-camera-left={-6.5}
+        shadow-camera-right={6.5}
+        shadow-camera-top={6.5}
+        shadow-camera-bottom={-6.5}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
       />
-      <pointLight color="#8b5cf6" intensity={darkMode ? 9 : 4} position={[-5, 3, -4]} distance={12} />
       <group rotation={[0, orientation === 'black' ? Math.PI : 0, 0]}>
         <BoardFrame darkMode={darkMode} />
         {squares.map((square) => {

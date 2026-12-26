@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePieceContext } from "./components/PieceContext";
+import PieceScene from "./components/PieceScene";
 
 export default function GlobalError({
   error,
@@ -17,10 +18,14 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <main className="bv-page flex min-h-screen items-center justify-center p-6 text-[var(--bv-text)]">
-      <div className="w-full max-w-md text-center">
+    <main className="bv-page bv-auth-page text-[var(--bv-text)]">
+      <div className="bv-auth-card bv-glass-strong">
+        <PieceScene
+          squares={[{ tone: "light" }, { tone: "dark" }, { piece: "k", tone: "gold", isFallen: true }, { tone: "dark" }]}
+          className="auth-rank"
+        />
         <h1 className="bv-page-title">{t.pageCrashed}</h1>
-        <p className="bv-lead mx-auto mt-3">{t.pageCrashedNote}</p>
+        <p className="bv-lead mt-3">{t.pageCrashedNote}</p>
         <button
           type="button"
           onClick={reset}

@@ -6,6 +6,7 @@ import React, {
     useState,
     useContext,
     ReactNode,
+    startTransition,
     useEffect,
     useMemo,
     type Dispatch,
@@ -168,7 +169,7 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         let active = true;
         void loadTranslations(language).then((translations) => {
-            if (active) setT(translations);
+            if (active) startTransition(() => setT(translations));
         });
         return () => {
             active = false;
@@ -221,14 +222,18 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
             setProfileReady(false);
 
             if (!isLoggedIn) {
-                setUser(null);
-                setAllUsers([]);
-                setRequests_([]);
-                setFriends_([]);
-                setCompletedChallenges([]);
-                setLanguage(normalizeLanguage(readGuestPreference('language')));
-                setDarkMode(readGuestPreference('theme') === 'dark');
-                setProfileReady(true);
+                // Un cambio urgente farebbe ricreare la pagina a React, se su una rete lenta
+                // non l'ha ancora agganciata: quello che si è già scritto andrebbe perso.
+                startTransition(() => {
+                    setUser(null);
+                    setAllUsers([]);
+                    setRequests_([]);
+                    setFriends_([]);
+                    setCompletedChallenges([]);
+                    setLanguage(normalizeLanguage(readGuestPreference('language')));
+                    setDarkMode(readGuestPreference('theme') === 'dark');
+                    setProfileReady(true);
+                });
                 return;
             }
 
@@ -376,10 +381,10 @@ export const PieceProvider = ({ children }: { children: ReactNode }) => {
         ]);
 
     return (
-        <PieceContext.Provider value={contextValue}>
-            {children}
-            {(!authReady || !profileReady) && <ApplicationBootstrap />}
-        </PieceContext.Provider>
+      <PieceContext.Provider value={contextValue}>
+        {children}
+        {(!authReady || !profileReady) && <ApplicationBootstrap />}
+      </PieceContext.Provider>
     );
 };
 

@@ -1,8 +1,10 @@
 "use client";
 
 import NavBar from "./NavBar";
+import PageBand from './PageBand';
 import { useEffect, useState } from "react";
 import { usePieceContext } from "./PieceContext";
+import SiteFooter from "./SiteFooter";
 import toast from "react-hot-toast";
 import { supabase } from "../../../lib/supabase";
 import Link from "next/link";
@@ -300,48 +302,32 @@ const OnlinePage = () => {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={1} />
       </div>
 
-      <main className="bv-page-with-nav relative flex min-h-screen flex-col items-center overflow-y-auto pb-12 text-[var(--bv-text)]">
-
-        {/* Main content */}
-        <div className="z-10 flex w-full max-w-5xl flex-col items-center px-4 py-10 sm:py-14">
-          <h1 className="bv-page-title text-center">
-            {t.onlineMode || "Modalità Online"}
-          </h1>
-
-          {/* Game buttons */}
-          <div className="mb-10 mt-8 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-            <button
-              onClick={handleCreateGame}
-              className="bv-button-primary group px-8 text-base sm:text-lg"
-            >
-              <span className="relative flex items-center">
-                <Plus aria-hidden="true" className="mr-2 h-5 w-5" />
-                <span>{t.createGame || "Crea Partita"}</span>
-              </span>
+      <main className="bv-page-with-nav min-h-screen pb-12 text-[var(--bv-text)]">
+        <PageBand title={t.onlineMode} piece="R" width="max-w-4xl">
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <button type="button" onClick={handleCreateGame} className="bv-button-primary px-6">
+              <Plus aria-hidden="true" className="h-5 w-5" />
+              {t.createGame}
             </button>
-
-            <button
-              onClick={handleSearchGame}
-              className="bv-button-secondary group px-8 text-base sm:text-lg"
-            >
-              <span className="relative flex items-center">
-                <Search aria-hidden="true" className="mr-2 h-5 w-5" />
-                <span>{t.findGame || "Cerca Partita"}</span>
-              </span>
+            <button type="button" onClick={handleSearchGame} className="bv-button-secondary px-6">
+              <Search aria-hidden="true" className="h-5 w-5" />
+              {t.findGame}
             </button>
-
-            <Link href="/games" className="bv-button-ghost px-8 text-base sm:text-lg">
+            <Link href="/games" className="bv-button-ghost px-6">
               <History aria-hidden="true" className="h-5 w-5" />
               {t.myGames}
             </Link>
           </div>
+        </PageBand>
+
+        <div className="bv-shell max-w-4xl py-8 sm:py-10">
 
           {inbox.invites.length + ownGames.length > 0 && (
-            <section aria-labelledby="own-games" className="bv-glass mb-6 w-full max-w-4xl rounded-3xl p-5 sm:p-8">
+            <section aria-labelledby="own-games" className="bv-glass mb-6 rounded-3xl p-5 sm:p-8">
               <h2 id="own-games" className="mb-4 text-2xl font-semibold">{t.yourGames}</h2>
               <ul className="divide-y divide-[var(--bv-line)]">
                 {inbox.invites.map((invite) => (
@@ -372,7 +358,7 @@ const OnlinePage = () => {
           )}
 
           {/* Partite pubbliche in attesa di un avversario */}
-          <div className={`bv-glass w-full max-w-4xl rounded-3xl border p-5 shadow-2xl sm:p-8 ${darkMode ? 'border-slate-700' : 'border-white/50'}`}>
+          <div className="bv-glass rounded-3xl p-5 sm:p-8">
             <h2 className="text-2xl font-semibold mb-6">
               {t.openGames}
             </h2>
@@ -382,7 +368,7 @@ const OnlinePage = () => {
                 {joinableGames.map((game) => (
                   <div
                     key={game.id}
-                    className={`bv-glass-soft flex flex-col justify-between gap-3 rounded-2xl p-4 transition-all duration-300 sm:flex-row sm:items-center ${darkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-white/60 hover:bg-white/80'}`}
+                    className="bv-glass-soft flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
                   >
                     <div className="flex-grow">
                       <h3 className="font-bold text-lg">{game.name}</h3>
@@ -399,7 +385,7 @@ const OnlinePage = () => {
                     <button
                       type="button"
                       onClick={() => handleJoinGame(game)}
-                      className={`px-4 py-2 rounded-full text-white text-sm font-medium ${darkMode ? 'bg-blue-600 hover:bg-blue-500' : 'bg-green-600 hover:bg-green-500'} transition-colors disabled:opacity-50`}
+                      className="bv-button-primary text-sm"
                     >
                       {t.joinGame || "Partecipa"}
                     </button>
@@ -416,7 +402,7 @@ const OnlinePage = () => {
                   type="button"
                   onClick={loadMoreGames}
                   disabled={isLoadingGames}
-                  className={`mx-auto mt-5 block rounded-full px-5 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${darkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-white hover:bg-green-50'}`}
+                  className="bv-button-ghost mx-auto mt-5 text-sm"
                 >
                   {isLoadingGames ? (t.loading || "Caricamento...") : (t.loadMore || "Carica altre")}
                 </button>
@@ -425,6 +411,7 @@ const OnlinePage = () => {
           </div>
         </div>
       </main>
+      <SiteFooter />
 
       {/* Modals */}
       {showModal && (

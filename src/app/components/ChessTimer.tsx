@@ -46,11 +46,11 @@ function TimerCard({
   const isBlackCard = color === 'black';
   return (
     <div
-      className={`pointer-events-auto min-w-[8.5rem] rounded-2xl border p-3 shadow-xl transition sm:min-w-[10rem] sm:p-4 ${
+      className={`pointer-events-auto min-w-[7.5rem] rounded-2xl border p-3 shadow-xl transition sm:min-w-[10rem] sm:p-4 ${
         isBlackCard
           ? 'border-slate-700 bg-slate-950 text-white'
           : 'border-slate-300 bg-white text-slate-950'
-      } ${active ? 'ring-2 ring-[var(--bv-accent)]' : 'opacity-80'}`}
+      } ${active ? 'ring-2 ring-[var(--bv-accent)]' : ''}`}
     >
       <div className="flex items-center gap-2 text-sm font-semibold">
         <span className={`h-2 w-2 rounded-full ${active ? 'bg-[var(--bv-accent)]' : 'bg-slate-400'}`} />

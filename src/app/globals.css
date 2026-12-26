@@ -23,6 +23,10 @@
   --bv-board-dark: #a06a4a;
   --bv-board-frame: #4a2c1d;
   --bv-shadow-raised: 0 18px 40px -20px rgb(20 36 29 / 0.35);
+  /* Menu e testate: due verdi vicini, come le case di una scacchiera. */
+  --bv-band: #0a4737;
+  --bv-band-square: #0f5644;
+  --bv-ink: #26332d;
   --bv-radius: 0.75rem;
 
   /* Alias usati nei componenti. */
@@ -53,12 +57,17 @@ html[data-theme="dark"] {
   --bv-board-dark: #6c8576;
   --bv-board-frame: #0b110f;
   --bv-shadow-raised: 0 18px 40px -20px rgb(0 0 0 / 0.8);
+  --bv-band: #11362a;
+  --bv-band-square: #164435;
+  --bv-ink: #33433c;
 }
 
 html[data-color-blind="true"] {
   --bv-primary: #00578f;
   --bv-primary-hover: #004573;
   --bv-focus: #00578f;
+  --bv-band: #06395c;
+  --bv-band-square: #0b4870;
 }
 
 html[data-theme="dark"][data-color-blind="true"] {
@@ -66,6 +75,8 @@ html[data-theme="dark"][data-color-blind="true"] {
   --bv-primary-hover: #93d5f8;
   --bv-on-primary: #06202e;
   --bv-focus: #6fc6f5;
+  --bv-band: #0c2f47;
+  --bv-band-square: #123d5a;
 }
 
 html[data-text-size="small"] {
@@ -139,6 +150,297 @@ body.boardverse-3d-active {
 
 .bv-liquid {
   position: relative;
+}
+
+/* Dentro il blocco verde i componenti di sempre prendono i colori adatti allo sfondo scuro. */
+.on-band {
+  --bv-text: #f6f9f6;
+  --bv-muted: #c5d8cf;
+  --bv-surface: transparent;
+  --bv-surface-muted: rgb(255 255 255 / 0.1);
+  --bv-line: rgb(255 255 255 / 0.22);
+  --bv-line-strong: rgb(255 255 255 / 0.45);
+  --bv-primary: #f7c53f;
+  --bv-primary-hover: #ffd76b;
+  --bv-on-primary: #14241d;
+  --bv-focus: #ffd76b;
+  --bv-danger: #ffb3be;
+  background: var(--bv-band);
+  color: var(--bv-text);
+}
+
+/* Case e pezzi con l'ombra lunga del logo. */
+.piece-scene {
+  display: block;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.tone-gold { fill: var(--bv-accent); }
+.tone-green { fill: var(--bv-band-square); }
+.tone-light { fill: var(--bv-board-light); }
+.tone-dark { fill: var(--bv-board-dark); }
+.tone-ink { fill: var(--bv-ink); }
+
+.piece-shadow {
+  fill: rgb(10 24 18 / 0.24);
+}
+
+rect.tone-gold:only-of-type ~ g > .piece-shadow,
+.page-band-art .piece-shadow {
+  fill: rgb(120 60 0 / 0.26);
+}
+
+/* Testata delle pagine: alta quanto una casa. */
+.page-band {
+  position: relative;
+  overflow: hidden;
+  padding-block: 1.1rem 1.75rem;
+}
+
+.page-band-square {
+  fill: var(--bv-band-square);
+}
+
+.page-band-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6.75rem;
+  height: 6.75rem;
+}
+
+.page-band-art > svg {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.page-band-art > :not(:first-child) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.page-band-title {
+  display: flex;
+  min-height: 4.9rem;
+  align-items: center;
+  padding-right: 6.5rem;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.page-band-lead {
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .page-band {
+    display: grid;
+    min-height: 13rem;
+    align-items: center;
+    padding-block: 2rem;
+  }
+
+  .page-band-art {
+    right: max(1rem, 50vw - 36rem);
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1;
+  }
+
+  .page-band-art > svg:first-child {
+    overflow: visible;
+  }
+
+  .page-band-title,
+  .page-band-lead {
+    max-width: min(38rem, 100% - 14rem);
+    min-height: 0;
+    padding-right: 0;
+  }
+
+  .page-band-lead {
+    margin-top: 0.75rem;
+  }
+}
+
+/* Home: il blocco verde con la scacchiera giocabile e la sua ombra lunga. */
+.home-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(var(--bv-band-square) 0% 25%, transparent 0% 50%) calc(50% + 36rem) 0 / 26rem 26rem;
+  opacity: 0.6;
+}
+
+.hero-board {
+  position: relative;
+}
+
+.hero-board::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300%;
+  height: 300%;
+  background: rgb(4 24 17 / 0.3);
+  clip-path: polygon(0 0, 33.33% 0, 100% 66.67%, 100% 100%, 66.67% 100%, 0 33.33%);
+}
+
+/* La scacchiera e le scritte che la seguono stanno sopra l'ombra. */
+.hero-board > .puzzle-board,
+.hero-board ~ * {
+  position: relative;
+}
+
+/* Le quattro modalità. */
+.mode-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.mode-card {
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  align-items: center;
+  color: var(--bv-text);
+}
+
+.mode-card-scene {
+  width: 8.5rem;
+  height: 4.25rem;
+  margin-left: 1rem;
+  border-radius: 0.4rem;
+}
+
+.mode-card-body {
+  display: block;
+  padding: 1rem 1.1rem;
+}
+
+@media (min-width: 640px) {
+  .mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .mode-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .mode-card-scene {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .mode-card-body {
+    padding: 1.1rem 1.25rem 1.35rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mode-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Due schede affiancate; se una manca, l'altra prende tutta la riga. */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1.25rem;
+}
+
+.board-card-loading {
+  min-height: 11rem;
+  border-radius: var(--bv-radius);
+}
+
+.feature-card {
+  display: block;
+  overflow: hidden;
+  color: var(--bv-text);
+}
+
+/* Schede con la posizione da giocare. */
+.board-card,
+.puzzle-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--bv-text);
+}
+
+.board-card-board {
+  width: clamp(7rem, 30vw, 13rem);
+}
+
+.puzzle-card {
+  align-items: flex-start;
+}
+
+.puzzle-card-board {
+  width: 6.5rem;
+}
+
+@media (min-width: 640px) {
+  .board-card,
+  .puzzle-card {
+    gap: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .puzzle-card {
+    align-items: stretch;
+  }
+
+  .puzzle-card-board {
+    width: 10.5rem;
+    align-self: flex-start;
+  }
+}
+
+/* Nelle pagine corte il piede resta in fondo allo schermo. */
+.bv-page:has(> .site-footer) {
+  display: flex;
+  flex-direction: column;
+}
+
+.bv-page:has(> .site-footer) > main {
+  flex: 1;
+}
+
+/* Anteprima di una posizione. */
+.mini-board {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  border-radius: 0.375rem;
+  background: repeating-conic-gradient(var(--bv-board-dark) 0% 25%, var(--bv-board-light) 0% 50%) 0 0 / 25% 25%;
+}
+
+.mini-board img {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
 }
 
 /* Etichetta di stato o di categoria. */
@@ -364,12 +666,495 @@ li + li > .bv-row {
   pointer-events: none;
 }
 
+/* Segni sulla scacchiera del corso. */
+.puzzle-rank,
+.puzzle-file {
+  position: absolute;
+  color: rgb(15 23 20 / 0.72);
+  font-size: clamp(0.6rem, 1.6vw, 0.75rem);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.puzzle-rank {
+  top: 0.15rem;
+  left: 0.15rem;
+}
+
+.puzzle-file {
+  right: 0.15rem;
+  bottom: 0.15rem;
+}
+
+.puzzle-square.is-focus {
+  box-shadow: inset 0 0 0 4px var(--bv-accent), inset 0 0 0 100px color-mix(in srgb, var(--bv-accent) 35%, transparent);
+}
+
+.puzzle-square.is-hint {
+  box-shadow: inset 0 0 0 5px var(--bv-accent);
+}
+
+.puzzle-square.is-found {
+  box-shadow: inset 0 0 0 100px rgb(11 93 68 / 0.55);
+}
+
+.puzzle-square.is-star::before {
+  content: "";
+  position: absolute;
+  width: 62%;
+  height: 62%;
+  background: var(--bv-accent);
+  clip-path: polygon(50% 0%, 62% 36%, 100% 36%, 69% 58%, 81% 95%, 50% 72%, 19% 95%, 31% 58%, 0% 36%, 38% 36%);
+  filter: drop-shadow(0 1px 1px rgb(15 23 20 / 0.6));
+}
+
+/* Lezione del corso: una schermata sola, senza il menu del sito. */
+.lesson-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.lesson-header {
+  display: flex;
+  width: min(100% - 1.5rem, 68rem);
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline: auto;
+}
+
+.lesson-progress {
+  position: relative;
+  height: 0.75rem;
+  margin: 0.45rem 0.9rem 0.35rem 0;
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.28) 0 12.5%, rgb(255 255 255 / 0.14) 12.5% 25%);
+}
+
+.lesson-progress > span {
+  display: block;
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bv-accent);
+  transition: width 320ms ease;
+}
+
+.lesson-progress > img {
+  position: absolute;
+  bottom: -0.3rem;
+  left: calc(var(--share) * 100% - 0.9rem);
+  width: 1.8rem;
+  height: 1.8rem;
+  transition: left 320ms ease;
+}
+
+.lesson-main {
+  display: grid;
+  width: min(100% - 1.5rem, 68rem);
+  flex: 1;
+  margin-inline: auto;
+  padding-block: 0.5rem 1.5rem;
+}
+
+.lesson-stage {
+  --lesson-board: min(100%, calc(100svh - 21rem), 34rem);
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+
+/* Il cavallo che parla: casa con il pezzo e fumetto. */
+.lesson-coach {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.lesson-coach-tile {
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 0.5rem;
+}
+
+.lesson-coach-tile.is-right,
+.lesson-coach-tile.is-wrong {
+  animation: coach-answer 320ms ease-out;
+}
+
+@keyframes coach-answer {
+  40% {
+    transform: translateY(-0.6rem);
+  }
+}
+
+.lesson-ask {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--bv-line);
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  background: var(--bv-surface);
+  font-size: clamp(1.1rem, 2vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.lesson-ask::before {
+  content: "";
+  position: absolute;
+  bottom: 1.1rem;
+  left: -0.5rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: solid var(--bv-line);
+  border-width: 0 0 1px 1px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.lesson-opponent {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.lesson-board {
+  width: max(17rem, var(--lesson-board));
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.lesson-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+}
+
+.lesson-feedback {
+  display: grid;
+  min-height: 3.5rem;
+  align-content: start;
+  gap: 0.35rem;
+  color: var(--bv-text);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.lesson-feedback:has(p) {
+  border-radius: 0.6rem;
+  padding: 0.85rem 1rem;
+  background: var(--bv-bg-deep);
+}
+
+.lesson-feedback.is-solved:has(p) {
+  background: color-mix(in srgb, var(--bv-primary) 14%, var(--bv-surface));
+}
+
+.lesson-feedback.is-wrong:has(p),
+.lesson-feedback.is-failed:has(p) {
+  background: color-mix(in srgb, var(--bv-danger) 10%, var(--bv-surface));
+}
+
+.lesson-feedback.is-solved > p:first-child {
+  color: var(--bv-primary);
+}
+
+.lesson-feedback.is-wrong > p:first-child,
+.lesson-feedback.is-failed > p:first-child {
+  color: var(--bv-danger);
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Sul telefono i pulsanti restano a portata di pollice anche se la lezione è più lunga dello schermo. */
+@media (max-width: 899px) {
+  .lesson-feedback {
+    scroll-margin-bottom: 5rem;
+  }
+
+  .lesson-actions:not(:empty) {
+    position: sticky;
+    bottom: 0;
+    padding-block: 0.6rem;
+    background: var(--bv-bg);
+  }
+}
+
+.lesson-actions > button {
+  flex: 1 1 auto;
+}
+
+.lesson-option-right:disabled {
+  border-color: var(--bv-primary);
+  background: color-mix(in srgb, var(--bv-primary) 14%, var(--bv-surface));
+  opacity: 1;
+}
+
+.lesson-option-wrong:disabled {
+  border-color: var(--bv-danger);
+  opacity: 1;
+}
+
+.lesson-message {
+  display: flex;
+  max-width: 34rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.lesson-trophy {
+  width: min(100%, 24rem);
+  border-radius: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .lesson-main {
+    align-items: center;
+  }
+
+  .lesson-stage {
+    --lesson-board: min(100%, calc(100svh - 8rem));
+    grid-template-areas: "board ask" "board panel";
+    grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 1rem 3rem;
+  }
+
+  .lesson-coach {
+    align-self: end;
+    padding-top: 1.5rem;
+    grid-area: ask;
+  }
+
+  .lesson-coach-tile {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .lesson-board {
+    grid-area: board;
+  }
+
+  .lesson-panel {
+    grid-area: panel;
+  }
+
+  .lesson-actions > button {
+    flex: 0 1 auto;
+    padding-inline: 1.75rem;
+  }
+}
+
+/* Elenco delle sezioni: una fila che scorre sul telefono, una colonna sul computer. */
+.course-sections {
+  display: flex;
+  overflow-x: auto;
+  align-self: start;
+  gap: 0.5rem;
+  margin-inline: -1rem;
+  padding: 0.25rem 1rem;
+}
+
+.course-section {
+  display: flex;
+  min-width: 15.5rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.8rem;
+  border: 1px solid var(--bv-line);
+  border-radius: 0.6rem;
+  background: var(--bv-surface);
+  padding: 0.55rem 0.9rem 0.55rem 0.55rem;
+  text-align: left;
+}
+
+.course-section-bar {
+  display: block;
+  overflow: hidden;
+  height: 0.3rem;
+  margin-top: 0.35rem;
+  border-radius: 0.15rem;
+  background: var(--bv-line);
+}
+
+.course-section-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--bv-primary);
+}
+
+.course-section:hover {
+  border-color: var(--bv-line-strong);
+}
+
+.course-section[aria-current] {
+  border-color: var(--bv-primary);
+  box-shadow: 0 0 0 1px var(--bv-primary);
+}
+
+@media (min-width: 1024px) {
+  .course-sections {
+    position: sticky;
+    top: 5rem;
+    overflow: visible;
+    flex-direction: column;
+    margin-inline: 0;
+    padding: 0;
+  }
+}
+
+/* Percorso del corso: ogni lezione è un salto di cavallo dalla precedente. */
+.knight-board {
+  position: relative;
+  overflow: hidden;
+  max-width: 21rem;
+  margin-inline: auto;
+  border: clamp(6px, 1vw, 10px) solid var(--bv-board-frame);
+  border-radius: 0.5rem;
+}
+
+.knight-trail {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.knight-trail.is-flat {
+  display: none;
+}
+
+.knight-trail polyline {
+  fill: none;
+  stroke: rgb(20 30 25 / 0.55);
+  stroke-dasharray: 0.02 0.17;
+  stroke-linecap: round;
+  stroke-width: 0.07;
+}
+
+.knight-trail .is-reached {
+  stroke: var(--bv-band);
+  stroke-dasharray: none;
+  stroke-width: 0.11;
+}
+
+.knight-path {
+  display: grid;
+  aspect-ratio: 5 / 10;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  background: repeating-conic-gradient(var(--bv-board-dark) 0% 25%, var(--bv-board-light) 0% 50%) 0 0 / calc(100% / 2.5) calc(100% / 5);
+}
+
+.knight-path > li {
+  display: contents;
+}
+
+.knight-step {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  margin: 11%;
+  place-items: center;
+  border: 2px solid rgb(15 23 20 / 0.55);
+  border-radius: 0.5rem;
+  background: var(--bv-surface);
+  color: var(--bv-text);
+  grid-column: var(--lane);
+  grid-row: var(--step);
+  transition: transform 140ms ease;
+}
+
+.knight-step:hover {
+  transform: scale(1.06);
+}
+
+.knight-step:focus-visible {
+  outline: 3px solid var(--bv-text);
+  outline-offset: 0;
+}
+
+.knight-step.is-done {
+  border-color: var(--bv-primary);
+  background: var(--bv-primary);
+  color: var(--bv-on-primary);
+}
+
+.knight-step.is-next {
+  margin: 4%;
+  border-color: rgb(15 23 20 / 0.8);
+  background: var(--bv-accent);
+}
+
+.knight-step.is-next::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  animation: knight-call 2.2s ease-out infinite;
+}
+
+@keyframes knight-call {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--bv-accent) 85%, transparent);
+  }
+
+  60%,
+  to {
+    box-shadow: 0 0 0 0.9rem transparent;
+  }
+}
+
+.knight-step img {
+  width: 92%;
+  height: 92%;
+  object-fit: contain;
+}
+
+@media (min-width: 768px) {
+  .knight-board {
+    max-width: none;
+  }
+
+  .knight-trail.is-upright {
+    display: none;
+  }
+
+  .knight-trail.is-flat {
+    display: block;
+  }
+
+  .knight-path {
+    aspect-ratio: 10 / 5;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+    background-size: calc(100% / 5) calc(100% / 2.5);
+  }
+
+  .knight-step {
+    grid-column: var(--step);
+    grid-row: var(--lane);
+  }
+}
+
 .bv-nav-slot {
   position: fixed;
   inset: 0 0 auto;
   z-index: 100;
-  border-bottom: 1px solid var(--bv-line);
-  background: var(--bv-surface);
 }
 
 .bv-page-with-nav {
@@ -381,12 +1166,20 @@ li + li > .bv-row {
   min-height: 100svh;
   place-items: center;
   padding: 6rem 1rem 2rem;
+  background: repeating-conic-gradient(var(--bv-band-square) 0% 25%, var(--bv-band) 0% 50%) 50% 4rem / 24rem 24rem;
+}
+
+.auth-rank {
+  width: calc(100% + 2 * var(--auth-pad));
+  margin: calc(-1 * var(--auth-pad)) calc(-1 * var(--auth-pad)) var(--auth-pad);
 }
 
 .bv-auth-card {
+  --auth-pad: clamp(1.4rem, 4vw, 2.25rem);
   width: min(100%, 29rem);
+  overflow: hidden;
   border-radius: var(--bv-radius);
-  padding: clamp(1.4rem, 4vw, 2.25rem);
+  padding: var(--auth-pad);
 }
 
 .bv-auth-card-wide {
@@ -439,7 +1232,114 @@ li + li > .bv-row {
 .bv-tabs > button,
 .bv-tab {
   min-width: max-content;
+  border: 1px solid transparent;
   border-radius: 0.4rem;
+  color: var(--bv-muted);
+  font-weight: 650;
+}
+
+.bv-tabs > button:hover {
+  color: var(--bv-text);
+}
+
+.bv-tabs > button[aria-pressed="true"] {
+  border-color: var(--bv-line-strong);
+  background: var(--bv-surface);
+  color: var(--bv-primary);
+}
+
+/* Tre numeri in fila: punteggi, vittorie, pareggi, sconfitte. */
+.bv-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--bv-line);
+  border-radius: var(--bv-radius);
+  background: var(--bv-surface);
+}
+
+.bv-figures > div {
+  min-width: 0;
+  padding: 0.9rem 1.1rem;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.bv-figures > div + div {
+  border-left: 1px solid var(--bv-line);
+}
+
+.bv-figures-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 767px) {
+  .bv-figures > div {
+    padding: 0.8rem 0.75rem;
+  }
+
+  .bv-figures-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bv-figures-4 > div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .bv-figures-4 > div:nth-child(n + 3) {
+    border-top: 1px solid var(--bv-line);
+  }
+}
+
+/* Vittorie, pareggi e sconfitte in proporzione. Vuota finché non ci sono partite. */
+.result-bar {
+  display: flex;
+  height: 1.5rem;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: var(--bv-surface-muted);
+}
+
+.rank-square {
+  display: inline-grid;
+  min-width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-square-1 { background: #f5b81f; color: #14241d; }
+.rank-square-2 { background: #cbd3cf; color: #14241d; }
+.rank-square-3 { background: #c98d62; color: #14241d; }
+
+/* Il tavolo della partita: stesso verde del menu e delle testate. */
+.game-table {
+  background: repeating-conic-gradient(var(--bv-band-square) 0% 25%, var(--bv-band) 0% 50%) 50% 0 / 24rem 24rem fixed;
+}
+
+.game-sidebar {
+  border: 1px solid var(--bv-line);
+  background: var(--bv-band);
+  box-shadow: var(--bv-shadow-raised);
+}
+
+.promotion-choice {
+  overflow: hidden;
+  border: 1px solid var(--bv-line-strong);
+  border-radius: var(--bv-radius);
+  background: var(--bv-surface);
+  text-align: center;
+}
+
+.promotion-choice > span {
+  display: block;
+}
+
+.promotion-choice:hover {
+  border-color: var(--bv-primary);
 }
 
 .bv-modal-backdrop {
@@ -573,6 +1473,12 @@ li + li > .bv-row {
   }
 }
 
+@media (max-width: 359px) {
+  .board-view-switcher [role="group"] svg {
+    display: none;
+  }
+}
+
 .board-view-switcher button:hover {
   color: var(--bv-text);
 }
@@ -636,12 +1542,13 @@ li + li > .bv-row {
   box-shadow: none;
 }
 
+/* Lo stesso verde del tavolo disegnato in ChessBoard3D.tsx. */
 .board-3d-immersive.is-dark {
-  background: #050b12;
+  background: #0c231b;
 }
 
 .board-3d-immersive.is-light {
-  background: #dfece6;
+  background: #0a4737;
 }
 
 .board-3d-stage {
@@ -713,6 +1620,7 @@ li + li > .bv-row {
 }
 
 .board-3d-player-stack > span {
+  color: rgb(255 255 255 / 0.85);
   font-size: 0.65rem;
   font-weight: 900;
   letter-spacing: 0.18em;

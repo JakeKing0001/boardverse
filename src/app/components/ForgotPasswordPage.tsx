@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { TextField } from "./FormField";
+import AuthRank from "./AuthRank";
 import NavBar from "./NavBar";
 import { readTyped, useIsReady } from "../../lib/hydration";
 import { usePieceContext } from "./PieceContext";
@@ -61,13 +62,14 @@ const ForgotPasswordPage = () => {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
       <main className="bv-auth-page">
         <div className="relative flex flex-col items-center justify-center">
           {/* Container principale */}
           <div className="bv-glass bv-auth-card z-10 text-[var(--bv-text)]">
+            <AuthRank />
             {!isSubmitted ? (
               <>
                 <h1 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">
@@ -95,7 +97,7 @@ const ForgotPasswordPage = () => {
                     disabled={isLoading || !isReady}
                     className="bv-button-primary group relative w-full text-lg"
                   >
-                  {isLoading ? (
+                    {isLoading ? (
                       <span className="flex items-center">
                         <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>

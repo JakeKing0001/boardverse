@@ -8,6 +8,7 @@ import {
     UsersRound,
     X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import Avatar from "./Avatar";
@@ -43,13 +44,14 @@ export default function SideBar() {
 
             <aside
                 id="game-sidebar"
-                className={`bv-glass-strong fixed inset-y-3 left-3 z-[70] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col rounded-2xl p-3 text-[var(--bv-text)] transition-transform duration-300 sm:inset-y-4 sm:left-4 ${
+                className={`game-sidebar on-band fixed inset-y-3 left-3 z-[70] flex w-[min(18rem,calc(100vw-1.5rem))] flex-col rounded-2xl p-3 text-[var(--bv-text)] transition-transform duration-300 sm:inset-y-4 sm:left-4 ${
                     isOpen ? "translate-x-0" : "-translate-x-[calc(100%+2rem)]"
                 }`}
                 aria-label={t.menu}
             >
                 <div className="flex items-center justify-between px-2 py-2">
-                    <div>
+                    <div className="flex items-center gap-2.5">
+                        <Image src="/logo.svg" alt="" width={36} height={36} className="h-9 w-9" />
                         <h2 className="text-xl font-bold">BoardVerse</h2>
                     </div>
                     <button
@@ -70,11 +72,9 @@ export default function SideBar() {
                                 <li key={item.href}>
                                     <Link
                                         href={item.href}
-                                        className="group flex items-center gap-3 rounded-xl px-3 py-3 font-bold text-[var(--bv-muted)] transition hover:bg-emerald-500/10 hover:text-[var(--bv-text)]"
+                                        className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold transition hover:bg-[var(--bv-surface-muted)]"
                                     >
-                                        <span className="grid h-9 w-9 place-items-center rounded-xl text-emerald-600 dark:text-emerald-300">
-                                            <Icon aria-hidden="true" className="h-4 w-4" />
-                                        </span>
+                                        <Icon aria-hidden="true" className="h-5 w-5 text-[var(--bv-primary)]" />
                                         {item.name}
                                     </Link>
                                 </li>
@@ -86,15 +86,15 @@ export default function SideBar() {
                 <div className="mt-4 border-t border-[var(--bv-line)] pt-3">
                     <Link
                         href="/settingsProfile"
-                        className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold text-[var(--bv-muted)] transition hover:bg-emerald-500/10 hover:text-[var(--bv-text)]"
+                        className="flex items-center gap-3 rounded-xl px-3 py-3 font-bold transition hover:bg-[var(--bv-surface-muted)]"
                     >
-                        <Settings aria-hidden="true" className="h-5 w-5 text-emerald-600 dark:text-emerald-300" />
+                        <Settings aria-hidden="true" className="h-5 w-5 text-[var(--bv-primary)]" />
                         {t.profileSettings}
                     </Link>
 
                     {user && (
                         <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[var(--bv-line)] p-3">
-                            <Avatar src={user.avatar} size={40} className="h-10 w-10 rounded-xl object-cover" />
+                            <Avatar src={user.avatar} name={user.username} size={40} className="h-10 w-10 rounded-xl object-cover" />
                             <div className="min-w-0">
                                 <p className="truncate text-sm font-black">{user.username}</p>
                                 <p className="text-xs text-[var(--bv-muted)]">{t.online}</p>

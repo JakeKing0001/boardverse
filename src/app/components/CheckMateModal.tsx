@@ -48,6 +48,7 @@ const CheckMateModal: React.FC<CheckMateModalProps> = ({
           : undefined
       }
       celebration={!isDraw}
+      winner={isDraw ? "draw" : !isWhite ? "white" : "black"}
     />
   );
 };

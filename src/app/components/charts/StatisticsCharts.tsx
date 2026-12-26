@@ -9,9 +9,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
   BarChart,
   Bar,
 } from 'recharts';
@@ -20,12 +17,6 @@ interface ProgressData {
   month: string;
   partite: number;
   vittorie: number;
-}
-
-interface PerformanceData {
-  name: string;
-  value: number;
-  color: string;
 }
 
 interface WeeklyData {
@@ -54,51 +45,14 @@ export const ProgressChart = React.memo(function ProgressChart({
           contentStyle={{
             backgroundColor: darkMode ? '#22302a' : '#ffffff',
             border: 'none',
-            borderRadius: '12px',
+            borderRadius: '6px',
             boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12)',
             color: darkMode ? '#ffffff' : '#000000',
           }}
         />
-        <Line type="monotone" dataKey="partite" stroke={darkMode ? '#38bdf8' : '#0284c7'} strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 6 }} name={matchesLabel} />
+        <Line type="monotone" dataKey="partite" stroke={darkMode ? '#d2966f' : '#a0694a'} strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 6 }} name={matchesLabel} />
         <Line type="monotone" dataKey="vittorie" stroke={darkMode ? '#74cfa6' : '#17704f'} strokeWidth={3} dot={{ r: 3 }} activeDot={{ r: 6 }} name={winsLabel} />
       </LineChart>
-    </ResponsiveContainer>
-  );
-});
-
-export const PerformancePieChart = React.memo(function PerformancePieChart({
-  data,
-  darkMode,
-  emptyLabel,
-}: {
-  data: PerformanceData[];
-  darkMode: boolean;
-  emptyLabel: string;
-}) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  const pieData = total > 0
-    ? data
-    : [{ name: emptyLabel, value: 1, color: darkMode ? '#2a3833' : '#d3dbd5' }];
-
-  return (
-    <ResponsiveContainer width="100%" height={260}>
-      {/* I numeri sono già scritti nella legenda sotto: per i lettori di schermo il disegno è un doppione. */}
-      <PieChart accessibilityLayer={false} aria-hidden="true">
-        <Pie rootTabIndex={-1} data={pieData} cx="50%" cy="50%" innerRadius={66} outerRadius={98} paddingAngle={total > 0 ? 3 : 0} dataKey="value" stroke="none">
-          {pieData.map((entry, index) => (
-            <Cell key={`cell-${index}`} fill={entry.color} />
-          ))}
-        </Pie>
-        <Tooltip
-          contentStyle={{
-            backgroundColor: darkMode ? '#22302a' : '#ffffff',
-            border: 'none',
-            borderRadius: '12px',
-            boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12)',
-            color: darkMode ? '#ffffff' : '#000000',
-          }}
-        />
-      </PieChart>
     </ResponsiveContainer>
   );
 });
@@ -122,12 +76,12 @@ export const WeeklyActivityChart = React.memo(function WeeklyActivityChart({
           contentStyle={{
             backgroundColor: darkMode ? '#22302a' : '#ffffff',
             border: 'none',
-            borderRadius: '12px',
+            borderRadius: '6px',
             boxShadow: '0 12px 30px rgba(15, 23, 42, 0.12)',
             color: darkMode ? '#ffffff' : '#000000',
           }}
         />
-        <Bar dataKey="partite" fill={darkMode ? '#74cfa6' : '#17704f'} radius={[7, 7, 0, 0]} name={matchesLabel} />
+        <Bar dataKey="partite" fill={darkMode ? '#74cfa6' : '#17704f'} radius={[3, 3, 0, 0]} name={matchesLabel} />
       </BarChart>
     </ResponsiveContainer>
   );

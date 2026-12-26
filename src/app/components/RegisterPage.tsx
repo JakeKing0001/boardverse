@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { PasswordField, TextField } from "./FormField";
+import AuthRank from "./AuthRank";
 import NavBar from "./NavBar";
 import { registerUser } from "../../../services/auth";
 import { getOwnProfile } from "../../../services/login";
@@ -146,13 +147,14 @@ const RegisterPage = () => {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
       <main className="bv-auth-page">
         <div className="relative flex flex-col items-center justify-center w-full">
           {/* Container principale */}
           <div className="bv-glass bv-auth-card bv-auth-card-wide z-10 text-[var(--bv-text)]">
+            <AuthRank count={6} />
             <h1 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
               {t.joinBoardverse}
             </h1>

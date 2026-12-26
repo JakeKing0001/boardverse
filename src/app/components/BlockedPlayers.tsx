@@ -50,7 +50,7 @@ export default function BlockedPlayers() {
         <ul aria-label={t.blockedPlayers} className="mt-4 divide-y divide-[var(--bv-line)]">
           {players.map((player) => (
             <li key={player.id} className="flex items-center gap-3 py-3">
-              <Avatar src={player.avatar} size={40} className="h-10 w-10 shrink-0 rounded-full object-cover" />
+              <Avatar src={player.avatar} name={player.name} size={40} className="h-10 w-10 shrink-0 rounded-lg object-cover" />
               <span className="min-w-0 flex-1 truncate font-semibold">{player.name}</span>
               <button type="button" onClick={() => unblock(player)} aria-label={`${t.unblock} ${player.name}`} className="bv-button-ghost shrink-0 text-sm">
                 {t.unblock}

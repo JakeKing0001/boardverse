@@ -75,14 +75,16 @@ export default function HomePuzzle() {
         {t.homePuzzleTitle}
       </h2>
 
-      <PuzzleBoard
-        position={position}
-        playable={waiting ? null : "w"}
-        selected={selected}
-        targets={targets}
-        lastMove={waiting ? lastMove : null}
-        onSquare={handleSquare}
+      <div className="hero-board">
+        <PuzzleBoard
+          position={position}
+          playable={waiting ? null : "w"}
+          selected={selected}
+          targets={targets}
+          lastMove={waiting ? lastMove : null}
+          onSquare={handleSquare}
       />
+      </div>
 
       <div className="mt-3 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p

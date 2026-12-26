@@ -9,8 +9,10 @@ import type { FriendProfile, UserProfile } from "../../types/domain";
 import Avatar from "./Avatar";
 import InviteDialog from "./InviteDialog";
 import NavBar from "./NavBar";
+import PageBand from "./PageBand";
 import { useNotifications } from "./Notifications";
 import { usePieceContext } from "./PieceContext";
+import SiteFooter from "./SiteFooter";
 import PresenceText from "./PresenceText";
 
 const rowClass = "bv-glass-soft flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between";
@@ -85,7 +87,7 @@ export default function FriendsPage() {
 
   const renderPerson = (profileId: number, name: string | undefined, avatar: string | undefined, note: React.ReactNode) => (
     <div className="flex min-w-0 items-center gap-4">
-      <Avatar src={avatar} size={48} className="h-12 w-12 shrink-0 rounded-full object-cover" />
+      <Avatar src={avatar} name={name} size={48} className="h-12 w-12 shrink-0 rounded-lg object-cover" />
       <div className="min-w-0">
         <Link href={`/player/${profileId}`} className="block truncate text-lg font-bold underline-offset-4 hover:underline">
           {name}
@@ -100,7 +102,7 @@ export default function FriendsPage() {
       type="button"
       aria-pressed={activeTab === tab}
       onClick={() => setActiveTab(tab)}
-      className={`flex-1 py-3 text-lg font-medium ${activeTab === tab ? "border-b-2 border-[var(--bv-primary)]" : ""}`}
+      className="flex-1 px-2 py-2.5"
     >
       {label} ({count})
     </button>
@@ -108,17 +110,18 @@ export default function FriendsPage() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={3} />
       </div>
 
-      <main className="bv-page-with-nav min-h-screen px-4 pb-14">
-        <div className="mx-auto flex max-w-4xl flex-col items-center py-10 sm:py-14">
-          <h1 className="bv-page-title text-center">{t.friends}</h1>
-          <button type="button" onClick={openSearch} className="bv-button-primary my-8 px-8 text-lg">
-            {t.addFriend}
+      <main className="bv-page-with-nav min-h-screen pb-14">
+        <PageBand title={t.friends} piece="P" width="max-w-4xl">
+          <button type="button" onClick={openSearch} className="bv-button-primary mt-5 px-6">
             <Plus aria-hidden="true" className="h-5 w-5" />
+            {t.addFriend}
           </button>
+        </PageBand>
+        <div className="bv-shell max-w-4xl py-8 sm:py-10">
 
           <div className="bv-tabs mb-6 w-full">
             {renderTab("friends", t.friends, friends.length)}
@@ -172,6 +175,7 @@ export default function FriendsPage() {
           </section>
         </div>
       </main>
+      <SiteFooter />
 
       {invited && <InviteDialog friend={invited} onClose={() => setInvited(null)} />}
 

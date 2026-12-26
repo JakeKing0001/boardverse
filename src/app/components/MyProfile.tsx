@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import Avatar from './Avatar';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 
 const LANGUAGE_NAMES: Record<string, string> = {
   it: 'Italiano',
@@ -20,15 +22,13 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="bv-page">
-        <div className="bv-nav-slot">
+        <div className="bv-nav-slot on-band">
           <NavBar current={-1} />
         </div>
         <main className="bv-page-with-nav">
-          <div className="bv-shell max-w-3xl py-10 sm:py-14">
-            <h1 className="bv-page-title">{t.profile}</h1>
-            <p className="bv-lead mt-3">{t.profileLoginNote}</p>
-            <Link href="/login" className="bv-button-primary mt-6 px-6">{t.signin}</Link>
-          </div>
+          <PageBand title={t.profile} lead={t.profileLoginNote} piece="P">
+            <Link href="/login" className="bv-button-primary mt-5 px-6">{t.signin}</Link>
+          </PageBand>
         </main>
       </div>
     );
@@ -50,21 +50,19 @@ export default function ProfilePage() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
       <main className="bv-page-with-nav">
-        <div className="bv-shell max-w-3xl py-10 sm:py-14">
-          <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <Avatar src={user.avatar} size={112} className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover" />
-            <div className="min-w-0">
-              <h1 className="bv-page-title break-words">{user.username}</h1>
-              {user.full_name && <p className="mt-1 text-lg text-[var(--bv-muted)]">{user.full_name}</p>}
-            </div>
-          </header>
-
-          <div className="mt-6 flex flex-wrap gap-3">
+        <PageBand
+          title={user.username}
+          art={<Avatar src={user.avatar} name={user.username} size={208} className="object-cover" />}
+        >
+          {user.full_name && <p className="mt-1 text-lg text-[var(--bv-muted)]">{user.full_name}</p>}
+        </PageBand>
+        <div className="bv-shell max-w-3xl py-8 sm:py-10">
+          <div className="flex flex-wrap gap-3">
             <Link href="/settingsProfile" className="bv-button-primary">{t.profileSettings}</Link>
             <Link href={`/player/${user.id}`} className="bv-button-ghost">{t.seeOwnPage}</Link>
             <Link href="/statistics" className="bv-button-ghost">{t.statistics}</Link>
@@ -89,6 +87,7 @@ export default function ProfilePage() {
           </dl>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

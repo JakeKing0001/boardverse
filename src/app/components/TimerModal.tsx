@@ -31,6 +31,7 @@ const TimerModal: React.FC<TimerModalProps> = ({
       onPrimary={handleRetry}
       secondaryLabel={t.close}
       onSecondary={onTimerComplete}
+      winner={!isWhite ? "white" : "black"}
     />
   );
 };

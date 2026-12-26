@@ -1,18 +1,18 @@
 "use client";
 
-import { ArrowRight, Bot, Globe2, Puzzle, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePieceContext } from "./PieceContext";
+import PieceScene, { type SceneSquare } from "./PieceScene";
 
 interface GameMode {
   id: "multiplayer" | "ai" | "online" | "challenge";
   label: string;
   description: string;
   href: string;
-  icon: LucideIcon;
+  scene: SceneSquare[];
 }
 
-/** Le quattro modalità come elenco di collegamenti, usato in home e in /gameMode. */
+/** Le quattro modalità, usate in home e in /gameMode: ognuna ha due case della scacchiera. */
 export default function GameModeList() {
   const { setMode, t } = usePieceContext();
 
@@ -22,58 +22,54 @@ export default function GameModeList() {
       label: t.multiplayer,
       description: t.modeMultiplayerDescription,
       href: "/chooseTime?mode=multiplayer",
-      icon: UsersRound,
+      scene: [{ piece: "P", tone: "dark" }, { piece: "p", tone: "light" }],
     },
     {
       id: "ai",
       label: t.ai,
       description: t.modeAiDescription,
       href: "/chooseTime?mode=ai",
-      icon: Bot,
+      scene: [{ piece: "N", tone: "ink" }, { piece: "k", tone: "gold" }],
     },
     {
       id: "online",
       label: t.online,
       description: t.modeOnlineDescription,
       href: "/online",
-      icon: Globe2,
+      scene: [{ piece: "R", tone: "green" }, { piece: "r", tone: "light" }],
     },
     {
       id: "challenge",
       label: t.challenge,
       description: t.modeChallengeDescription,
       href: "/challenge",
-      icon: Puzzle,
+      scene: [{ piece: "Q", tone: "dark" }, { piece: "k", tone: "gold" }],
     },
   ];
 
   return (
-    <ul className="bv-row-list">
-      {modes.map((mode) => {
-        const Icon = mode.icon;
-        return (
-          <li key={mode.id}>
-            <Link
-              href={mode.href}
-              aria-labelledby={`mode-${mode.id}-label`}
-              aria-describedby={`mode-${mode.id}-description`}
-              onClick={() => setMode(mode.id)}
-              className="bv-row bv-row-wide"
+    <ul className="mode-grid">
+      {modes.map((mode) => (
+        <li key={mode.id}>
+          <Link
+            href={mode.href}
+            aria-labelledby={`mode-${mode.id}-label`}
+            aria-describedby={`mode-${mode.id}-description`}
+            onClick={() => setMode(mode.id)}
+            className="mode-card bv-glass bv-card"
             >
-              <Icon aria-hidden="true" className="h-6 w-6 text-[var(--bv-primary)]" />
-              <span className="bv-row-body block">
-                <span id={`mode-${mode.id}-label`} className="block text-lg font-bold">
-                  {mode.label}
-                </span>
-                <span id={`mode-${mode.id}-description`} className="block text-base leading-6 text-[var(--bv-muted)]">
-                  {mode.description}
-                </span>
+            <PieceScene squares={mode.scene} className="mode-card-scene" />
+            <span className="mode-card-body">
+              <span id={`mode-${mode.id}-label`} className="block text-xl font-bold tracking-tight">
+                {mode.label}
               </span>
-              <ArrowRight aria-hidden="true" className="bv-row-arrow h-5 w-5" />
-            </Link>
-          </li>
-        );
-      })}
+              <span id={`mode-${mode.id}-description`} className="mt-1 block text-base leading-6 text-[var(--bv-muted)]">
+                {mode.description}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

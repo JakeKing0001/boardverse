@@ -57,8 +57,10 @@ test('quello che si scrive prima che la pagina sia pronta non va perso né finis
   // Gli script restano fermi finché il modulo non è compilato, come su una rete lenta.
   let start = () => {};
   const isTyped = new Promise<void>((resolve) => { start = resolve; });
+  // Il pezzo della pagina arriva per ultimo, dopo che il resto del sito è già partito.
   await page.route(/\/_next\/static\/.*\.js/, async (route) => {
     await isTyped;
+    if (/app_login/.test(route.request().url())) await new Promise((resolve) => { setTimeout(resolve, 1_000); });
     await route.continue();
   });
   await page.goto('/login', { waitUntil: 'commit' });
@@ -271,7 +273,7 @@ test('la pagina privacy si raggiunge dalla registrazione e segue la lingua scelt
   await page.evaluate(() => localStorage.setItem('boardverse-guest-language', 'de'));
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wie deine Daten verwendet werden');
-  await expect(page.getByRole('main')).toContainText('25. Dezember 2026');
+  await expect(page.getByRole('main')).toContainText('26. Dezember 2026');
   await expect(page.getByRole('main')).not.toContainText(/[{}]/);
 });
 

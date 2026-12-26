@@ -7,7 +7,9 @@ import { formatText } from '../../lib/formatText';
 import { TIME_CATEGORIES, type TimeCategory } from '../../lib/timeCategory';
 import Avatar from './Avatar';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 
 const RANGE: Record<TimeCategory, string> = { quick: 'quickRange', standard: 'standardRange', daily: 'dailyRange' };
 
@@ -39,15 +41,17 @@ export default function LeaderboardPage({ initialCategory }: { initialCategory: 
     const isMe = row.id === userId;
     return (
       <tr key={row.id} aria-current={isMe ? 'true' : undefined} className={`border-t border-[var(--bv-line)] ${isMe ? 'bg-[var(--bv-surface-muted)] font-bold' : ''}`}>
-        <td className="w-12 py-3 pl-4 text-lg tabular-nums sm:w-16 sm:pl-6">{row.position}</td>
+        <td className="py-3 pl-3 pr-3 sm:pl-6 sm:pr-4">
+          <span className={`rank-square ${row.position <= 3 ? `rank-square-${row.position}` : ''}`}>{row.position}</span>
+        </td>
         <th scope="row" className="max-w-0 py-3 text-left font-semibold">
           <Link href={`/player/${row.id}`} className="flex items-center gap-3 underline-offset-4 hover:underline">
-            <Avatar src={allUsers.find(({ id }) => id === row.id)?.avatar} size={36} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+            <Avatar src={allUsers.find(({ id }) => id === row.id)?.avatar} name={row.username} size={36} className="h-9 w-9 shrink-0 rounded-lg object-cover" />
             <span className="truncate">{row.username}{isMe && ` (${t.you.toLowerCase()})`}</span>
           </Link>
         </th>
-        <td className="py-3 pl-3 text-right text-lg font-bold tabular-nums">{row.rating}</td>
-        <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right tabular-nums text-[var(--bv-muted)] sm:pr-6">
+        <td className="py-3 pl-3 text-right text-lg font-bold tabular-nums max-[359px]:pr-4">{row.rating}</td>
+        <td className="whitespace-nowrap py-3 pl-3 pr-4 text-right tabular-nums text-[var(--bv-muted)] max-[359px]:hidden sm:pr-6">
           {row.wins}<span aria-hidden="true">/</span>{row.draws}<span aria-hidden="true">/</span>{row.losses}
         </td>
       </tr>
@@ -61,26 +65,26 @@ export default function LeaderboardPage({ initialCategory }: { initialCategory: 
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={5} />
       </div>
 
       <main className="bv-page-with-nav min-h-screen">
-        <div className="bv-shell max-w-3xl py-10 sm:py-14">
-          <h1 className="bv-page-title">{t.leaderboard}</h1>
-          <p className="bv-lead mt-3">{user ? t.leaderboardIntro : t.leaderboardLogin}</p>
-          {!user && <Link href="/login" className="bv-button-primary mt-6">{t.signin}</Link>}
+        <PageBand title={t.leaderboard} lead={user ? t.leaderboardIntro : t.leaderboardLogin} piece="Q">
+          {!user && <Link href="/login" className="bv-button-primary mt-5">{t.signin}</Link>}
+        </PageBand>
+        <div className="bv-shell max-w-3xl py-8 sm:py-10">
 
           {user && (
             <>
-              <div className="bv-tabs mt-8">
+              <div className="bv-tabs">
                 {TIME_CATEGORIES.map((id) => (
                   <button
                     key={id}
                     type="button"
                     aria-pressed={category === id}
                     onClick={() => setCategory(id)}
-                    className={`flex-1 px-2 py-3 font-semibold ${category === id ? 'border-b-2 border-[var(--bv-primary)]' : 'text-[var(--bv-muted)]'}`}
+                    className="flex-1 px-2 py-2.5"
                   >
                     {t[id]}
                   </button>
@@ -115,10 +119,10 @@ export default function LeaderboardPage({ initialCategory }: { initialCategory: 
                     <caption className="sr-only">{t.leaderboard}</caption>
                     <thead className="text-sm text-[var(--bv-muted)]">
                       <tr>
-                        <th scope="col" className="py-3 pl-4 text-left font-semibold sm:pl-6"><abbr title={t.statsRanking} className="no-underline">#</abbr></th>
+                        <th scope="col" className="py-3 pl-3 pr-3 text-center font-semibold sm:pl-6 sm:pr-4"><abbr title={t.statsRanking} className="no-underline">#</abbr></th>
                         <th scope="col" className="w-full py-3 text-left font-semibold">{t.playerTitle}</th>
-                        <th scope="col" className="py-3 pl-3 text-right font-semibold">Elo</th>
-                        <th scope="col" className="py-3 pl-3 pr-4 text-right font-semibold sm:pr-6">
+                        <th scope="col" className="py-3 pl-3 text-right font-semibold max-[359px]:pr-4">Elo</th>
+                        <th scope="col" className="py-3 pl-3 pr-4 text-right font-semibold max-[359px]:hidden sm:pr-6">
                           <abbr title={`${t.wins}/${t.draws}/${t.losses}`} className="no-underline">{t.leaderboardRecord}</abbr>
                         </th>
                       </tr>
@@ -139,6 +143,7 @@ export default function LeaderboardPage({ initialCategory }: { initialCategory: 
           )}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -67,6 +67,8 @@ const routes = [
   "/",
   "/about",
   "/gameMode",
+  "/learn",
+  "/learn/1/1",
   "/chooseTime?mode=ai",
   "/challenge",
   "/online",

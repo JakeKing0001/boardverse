@@ -12,6 +12,7 @@ import {
   Check,
   ChevronDown,
   Gamepad2,
+  GraduationCap,
   History,
   Home,
   Info,
@@ -57,6 +58,7 @@ export default function NavBar({ current = 0 }: { current?: number }) {
   const navigation = useMemo(() => [
     { name: t.home, href: '/', current: current === 0, icon: Home },
     { name: t.gameTypes, href: '/gameMode', current: current === 1, icon: Gamepad2 },
+    { name: t.learn, href: '/learn', current: current === 6, icon: GraduationCap },
     { name: t.statistics, href: '/statistics', current: current === 2, icon: BarChart3 },
     { name: t.leaderboard, href: '/leaderboard', current: current === 5, icon: Trophy },
     { name: t.friends, href: '/friends', current: current === 3, icon: UsersRound },
@@ -170,7 +172,7 @@ export default function NavBar({ current = 0 }: { current?: number }) {
           <HeadlessMenu as="div" className="relative">
             <MenuButton className="flex h-11 items-center gap-1 rounded-xl border border-[var(--bv-line)] p-1 pr-2 text-[var(--bv-text)] transition-colors hover:border-[var(--bv-line-strong)]">
               {isLoggedIn ? (
-                <Avatar src={user?.avatar} size={36} className="h-9 w-9 rounded-md object-cover" />
+                <Avatar src={user?.avatar} name={user?.username} size={36} className="h-9 w-9 rounded-md object-cover" />
               ) : (
                 <Settings aria-hidden="true" className="ml-1.5 h-5 w-5 text-[var(--bv-muted)]" />
               )}

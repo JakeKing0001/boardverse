@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import NotFound from '../../not-found';
 import NavBar from '../NavBar';
+import PageBand from '../PageBand';
 import { useNotifications } from '../Notifications';
 import { usePieceContext } from '../PieceContext';
 import AdminChallenges from './AdminChallenges';
@@ -29,21 +30,21 @@ export default function AdminPage() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
       <main className="bv-page-with-nav min-h-screen">
-        <div className="bv-shell max-w-4xl py-10 sm:py-12">
-          <h1 className="bv-page-title">{t.admin}</h1>
-          <div className="bv-tabs mt-6">
+        <PageBand title={t.admin} piece="K" width="max-w-4xl" />
+        <div className="bv-shell max-w-4xl py-8 sm:py-10">
+          <div className="bv-tabs">
             {TABS.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={activeTab === id}
                 onClick={() => setActiveTab(id)}
-                className={`flex-1 px-4 py-2.5 font-semibold ${activeTab === id ? 'bg-[var(--bv-surface)] text-[var(--bv-primary)]' : 'text-[var(--bv-muted)]'}`}
+                className="flex-1 px-4 py-2.5"
               >
                 {t[label]}{id === 'reports' && openReports > 0 && ` (${openReports})`}
               </button>

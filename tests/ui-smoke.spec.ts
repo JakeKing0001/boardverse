@@ -409,7 +409,7 @@ test('la pagina Chi siamo è localizzata e non contiene collegamenti interrotti'
   await expect(page.getByRole('heading', { name: 'Chi siamo', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Davide Pesino' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Crea un account' })).toHaveAttribute('href', '/register');
-  await expect(page.locator('a[href="/careers"], a[href="/learn"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/careers"]')).toHaveCount(0);
 });
 
 test('un link di recupero scaduto propone di richiederne uno nuovo', async ({ page }) => {

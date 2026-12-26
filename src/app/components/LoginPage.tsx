@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { PasswordField, TextField } from "./FormField";
+import AuthRank from "./AuthRank";
 import NavBar from "./NavBar";
 import { usePieceContext } from "./PieceContext";
 import toast from "react-hot-toast";
@@ -137,13 +138,14 @@ const LoginPage = () => {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+          <div className="bv-nav-slot on-band">
       <NavBar current={-1} />
       </div>
       <main className="bv-auth-page">
       <div className="relative flex flex-col items-center justify-center">
         {/* Container principale */}
         <div className="bv-glass bv-auth-card z-10 text-[var(--bv-text)]">
+                      <AuthRank />
         <h1 className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">
           {t.loginPageTitle}
         </h1>

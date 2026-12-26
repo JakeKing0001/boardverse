@@ -12,8 +12,10 @@ import Avatar from './Avatar';
 import BlockDialog from './BlockDialog';
 import InviteDialog from './InviteDialog';
 import NavBar from './NavBar';
+import PageBand from './PageBand';
 import { useNotifications } from './Notifications';
 import { usePieceContext } from './PieceContext';
+import SiteFooter from './SiteFooter';
 import PresenceText from './PresenceText';
 import ReportDialog from './ReportDialog';
 
@@ -110,6 +112,34 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
 
   const closeDialog = () => setOpenDialog(null);
 
+  const renderBand = () => {
+    if (!user) {
+      return (
+        <PageBand title={t.playerTitle} lead={t.playerLogin} piece="P">
+          <Link href="/login" className="bv-button-primary mt-5">{t.signin}</Link>
+        </PageBand>
+      );
+    }
+    if (status !== 'ready') return <PageBand title={t.playerTitle} piece="P" />;
+    if (blocked) {
+      return (
+        <PageBand title={formatText(t.blockDone, { name: blocked.name })} lead={t.blockedPlayerNote} piece="P">
+          <button type="button" onClick={unblock} className="bv-button-ghost mt-5">{t.unblock}</button>
+        </PageBand>
+      );
+    }
+    if (!player) return <PageBand title={t.playerHidden} lead={t.playerHiddenNote} piece="P" />;
+    return (
+      <PageBand
+        title={player.username}
+        art={<Avatar src={player.avatar} name={player.username} size={208} className="object-cover" />}
+      >
+        {player.fullName && <p className="mt-1 text-lg text-[var(--bv-muted)]">{player.fullName}</p>}
+        {player.relation !== 'self' && <div className="mt-2"><PresenceText online={player.online} lastSeen={player.lastSeen} /></div>}
+      </PageBand>
+    );
+  };
+
   const renderPlayer = (profile: PlayerProfile) => {
     const person = { id: profile.id, name: profile.username };
     const results = [
@@ -119,23 +149,14 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
     ];
     return (
       <>
-        <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <Avatar src={profile.avatar} size={112} className="h-28 w-28 shrink-0 rounded-xl border border-[var(--bv-line)] object-cover" />
-          <div className="min-w-0">
-            <h1 className="bv-page-title break-words">{profile.username}</h1>
-            {profile.fullName && <p className="mt-1 text-lg text-[var(--bv-muted)]">{profile.fullName}</p>}
-            {profile.relation !== 'self' && <div className="mt-2"><PresenceText online={profile.online} lastSeen={profile.lastSeen} /></div>}
-          </div>
-        </header>
-
         {profile.relation === 'self' && (
-          <p className="mt-6 text-[var(--bv-muted)]">{t[OWN_VISIBILITY[user?.profile_visibility ?? 'public']]}</p>
+          <p className="mb-6 text-[var(--bv-muted)]">{t[OWN_VISIBILITY[user?.profile_visibility ?? 'public']]}</p>
         )}
-        <div className="mt-6">{renderActions(profile)}</div>
+        {renderActions(profile)}
 
         <section aria-labelledby="player-ratings" className="mt-8">
           <h2 id="player-ratings" className="text-xl font-bold">{t.rating}</h2>
-          <dl className="mt-3 grid max-w-lg grid-cols-3 gap-4">
+          <dl className="bv-figures mt-3">
             {profile.ratings.map(({ category, rating, position, total }) => (
               <div key={category}>
                 <dt className="text-sm text-[var(--bv-muted)]">{t[category]}</dt>
@@ -156,7 +177,7 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
           </dl>
         </section>
 
-        <dl className="mt-6 grid max-w-lg grid-cols-3 gap-4">
+        <dl className="bv-figures mt-3">
           {results.map(({ label, value }) => (
             <div key={label}>
               <dt className="text-sm text-[var(--bv-muted)]">{label}</dt>
@@ -204,19 +225,13 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
       <main className="bv-page-with-nav min-h-screen">
-        <div className="bv-shell max-w-3xl py-10 sm:py-14">
-          {!user && (
-            <>
-              <h1 className="bv-page-title">{t.playerTitle}</h1>
-              <p className="bv-lead mt-3">{t.playerLogin}</p>
-              <Link href="/login" className="bv-button-primary mt-6">{t.signin}</Link>
-            </>
-          )}
+        {renderBand()}
+        <div className="bv-shell max-w-3xl py-8 sm:py-10">
           {user && status === 'loading' && <p role="status">{t.loading}</p>}
           {user && status === 'error' && (
             <>
@@ -224,21 +239,10 @@ export default function PlayerPage({ playerId }: { playerId: number }) {
               <button type="button" onClick={loadPlayer} className="bv-button-ghost mt-3">{t.retry}</button>
             </>
           )}
-          {user && status === 'ready' && blocked && (
-            <>
-              <h1 className="bv-page-title">{formatText(t.blockDone, { name: blocked.name })}</h1>
-              <p className="bv-lead mt-3">{t.blockedPlayerNote}</p>
-              <button type="button" onClick={unblock} className="bv-button-ghost mt-6">{t.unblock}</button>
-            </>
-          )}
-          {user && status === 'ready' && !blocked && (player ? renderPlayer(player) : (
-            <>
-              <h1 className="bv-page-title">{t.playerHidden}</h1>
-              <p className="bv-lead mt-3">{t.playerHiddenNote}</p>
-            </>
-          ))}
+          {user && status === 'ready' && !blocked && player && renderPlayer(player)}
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

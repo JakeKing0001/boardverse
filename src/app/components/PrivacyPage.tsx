@@ -4,10 +4,12 @@ import type { ReactNode } from "react";
 import { formatText } from "../../lib/formatText";
 import ContactLink from "./ContactLink";
 import NavBar from "./NavBar";
+import PageBand from "./PageBand";
 import { usePieceContext } from "./PieceContext";
+import SiteFooter from "./SiteFooter";
 
 /** Da cambiare insieme ai testi `privacy…` dei file delle lingue. */
-const UPDATED_ON = new Date(2026, 11, 25);
+const UPDATED_ON = new Date(2026, 11, 26);
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -28,14 +30,14 @@ export default function PrivacyPage() {
 
   return (
     <div className="bv-page">
-      <div className="bv-nav-slot">
+      <div className="bv-nav-slot on-band">
         <NavBar current={-1} />
       </div>
 
       <main className="bv-page-with-nav">
-        <div className="bv-shell max-w-3xl py-10 sm:py-14">
-          <h1 className="bv-page-title">{t.privacyRead}</h1>
-          <p className="mt-6 text-lg leading-8">{t.privacyIntro}</p>
+        <PageBand title={t.privacyRead} piece="R" />
+        <div className="bv-shell max-w-3xl py-10 sm:py-12">
+          <p className="text-lg leading-8">{t.privacyIntro}</p>
           <p className="mt-2 text-sm text-[var(--bv-muted)]">
             {formatText(t.privacyUpdated, { date: UPDATED_ON.toLocaleDateString(language, { dateStyle: "long" }) })}
           </p>
@@ -45,6 +47,7 @@ export default function PrivacyPage() {
               <li>{t.privacyDataAccount}</li>
               <li>{t.privacyDataProfile}</li>
               <li>{t.privacyDataPlay}</li>
+              <li>{t.privacyDataLearn}</li>
               <li>{t.privacyDataAccess}</li>
             </ul>
             <p>{t.privacyDataUse}</p>
@@ -85,6 +88,7 @@ export default function PrivacyPage() {
           </Section>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
